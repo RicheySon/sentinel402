@@ -11,3 +11,4 @@ contracts/agent-policy/test_snapshots/
 *.log
 .DS_Store
 .vercel/
+tsconfig.tsbuildinfo

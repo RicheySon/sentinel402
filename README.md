@@ -1,115 +1,160 @@
-# Sentinel402 — On-Chain Spend Firewall for x402 & MPP AI Agents on Stellar
+# Sentinel402
 
-> **Built for Stellar Hacks: Full Orbit (Dec 14–29, 2026) on Stellar Protocol 30 ("Bell")**
-> Non-custodial Soroban policy smart-account vault, delegated agent session keys, millisecond TTLs, instant kill-switch, x402/MPP pre-sign firewall middleware, and real-time `getEvents` Spend Observatory.
+On-chain spending policy vault for AI agents that pay HTTP 402 (x402) APIs on Stellar.
 
----
+Built for Stellar Hacks: Full Orbit (December 2026) on Stellar Testnet, Protocol 30.
 
-## Why Sentinel402?
+- Live app: https://sentinel402.vercel.app
+- Source: https://github.com/RicheySon/sentinel402
 
-Autonomous AI agents paying for APIs, data feeds, and compute over **HTTP 402 (x402)** and **MPP** cannot safely hold unconstrained treasury keys. A single prompt injection, runaway loop, or malicious merchant endpoint can drain an agent wallet in seconds.
+## What it does
 
-**Sentinel402** is **not** a basic x402 paywall or agent registry—it is a **non-custodial on-chain spend firewall** on Stellar Soroban:
-- **Delegated Agent Session Keys (Protocol 27 Zipper-style Policy Auth):** Treasury owners fund a Soroban SAC vault and delegate scoped session keys to AI agents with hard on-chain constraints—agents never touch the owner's master key.
-- **Deterministic On-Chain Policy Guardrails:** Enforces per-transaction spend caps, rolling 24-hour (`86,400,000 ms`) epoch budgets, dynamic merchant allowlists, replay protection (`BytesN<32>` request IDs), millisecond session TTLs, and high-value human escalations (`60,000 ms` expiry).
-- **Instant Owner Kill-Switch & Global Circuit-Breaker:** One-click `freeze_agent` / `set_global_freeze` immediately halts agent spending on-chain.
-- **Verifiable On-Chain Threat Telemetry (`#[contractevent]` + `getEvents`):** `guarded_spend` atomically transfers tokens *only* when every rule passes (`SpendApproved`); on any policy violation, it transfers **0 tokens**, increments `blocked_count`, and emits a structured `SpendBlocked` event with exact reason code for real-time observatory monitoring.
-- **Drop-In x402 / MPP Pre-Sign Middleware (`@stellar/stellar-sdk@17.4.0`):** Intercepts HTTP `402 Payment Required` challenges, screens against on-chain policy via zero-fee `simulateTransaction`, settles approved payments on Stellar Testnet, and retries with `X-Payment-Receipt`.
+An owner deposits XLM into a Soroban contract and registers an agent's Stellar public key with a spending policy. When the agent pays, it calls the contract and signs with its own key. The contract checks the policy before moving any funds:
 
----
+- per-transaction cap
+- rolling 24-hour budget (86,400,000 ms window)
+- merchant allowlist
+- session expiry
+- owner kill-switch per agent, and a global freeze
+- replay protection by 32-byte request id
+
+If a payment is above the per-transaction cap but still inside the daily budget, the agent can open an escalation, and the owner can approve it before it expires.
+
+The agent never holds the owner's key. The owner can withdraw the vault balance at any time.
+
+### Who it is for
+
+Teams that give autonomous agents a budget to buy API calls or data, and want the spending limits enforced on-chain instead of only in the agent's own code.
+
+## How authorization works
+
+The agent key is an ordinary Stellar account (G...). The contract calls `agent.require_auth()` on spend and escalation requests, and `owner.require_auth()` on policy changes, freezes, withdrawals and escalation approvals. The policy is stored in contract storage keyed by the agent address.
+
+This is not a custom account contract. There is no `__check_auth`, and Protocol 27 delegated signers are not used.
+
+## Payment flow
+
+1. The agent requests a resource. The merchant answers `402 Payment Required` with `X-Payment-*` headers naming the merchant address, amount in stroops, asset and a request id.
+2. The client middleware (`createSentinelFetch` in `src/lib/sentinel-sdk.ts`) simulates `check_policy` without submitting a transaction.
+3. It submits `guarded_spend`. If every rule passes, the contract transfers the amount to the merchant and emits `spend_approved`. If a rule fails, no tokens move, and the contract emits `spend_blocked` with a reason code. The blocked attempt is still recorded on-chain as a successful transaction.
+4. On approval, the client retries the request with `X-Payment-Receipt: <tx hash>`. The demo merchant looks up the transaction on Soroban RPC and accepts it only if it contains a `spend_approved` event from the policy contract for the expected merchant, amount and request id.
+
+The headers are a small custom format modelled on the x402 pattern. No x402 or MPP SDK is used.
 
 ## Architecture
 
 ```text
-AI Agent (Delegated Session Key)
-   │  1. GET /api/x402-merchant
-   ▼
-x402 / MPP Merchant API ──▶ Returns HTTP 402 + X-Payment-* Challenge Headers
-   │
-   ▼  2. Sentinel402 Pre-Sign Middleware (src/lib/sentinel-sdk.ts)
-   │     • simulateTransaction("check_policy") — zero-fee policy screen
-   │     • submit guarded_spend() to Stellar Testnet
-   ▼
-AgentPolicySmartAccount (Soroban Protocol 30 Contract)
-   ├── Per-Tx Cap & Rolling 24h Daily Cap (86,400,000 ms)
-   ├── On-Chain Merchant Allowlist
-   ├── Millisecond Session TTL & Escalation Expiry
-   ├── Instant Kill-Switch (freeze_agent / set_global_freeze)
-   └── Emits #[contractevent]: SpendApproved | SpendBlocked | AgentFrozen
-         │
-         ▼  3. Live Soroban RPC getEvents Stream
-Next.js Spend Observatory & Interactive Judge Sandbox
+Agent (own Stellar key)
+  |  GET resource
+  v
+Merchant  -- 402 + X-Payment-* headers
+  |
+  v
+Client middleware (src/lib/sentinel-sdk.ts)
+  |  simulate check_policy
+  |  submit guarded_spend (signed by agent)
+  v
+AgentPolicySmartAccount  (Soroban contract)
+  |-- per-tx cap, 24h budget, allowlist
+  |-- session expiry, kill-switch, global freeze
+  |-- escalation request / owner approval
+  |-- events: spend_approved, spend_blocked, agent_frozen, ...
+  v
+Next.js dashboard reads state and getEvents from Soroban RPC
 ```
 
----
+## Testnet deployment
 
-## Live Spend Observatory & Interactive Judge Sandbox
+| Item | Value |
+|---|---|
+| Network | Stellar Testnet |
+| Contract | [CCJVYNNIKKYNL2XFDITATFALFQCHQVDKLAYPO4NFBA4IFOL43OWJCO3X](https://stellar.expert/explorer/testnet/contract/CCJVYNNIKKYNL2XFDITATFALFQCHQVDKLAYPO4NFBA4IFOL43OWJCO3X) |
+| WASM hash | `7a9154a335d4a8e2d042f87b5974aea2b46784a1e1969d2910b5d96377f6c763` (committed at `contracts/wasm/sentinel402_agent_policy.wasm`; rebuild with `stellar contract build`) |
+| Token | Native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` |
+| Session | 10 XLM per transaction, 100 XLM per 24h, one allowlisted merchant |
 
-- **Live App (Vercel):** https://sentinel402.vercel.app
-- **GitHub Repository:** https://github.com/RicheySon/sentinel402
+Earlier deployments, no longer used by the app: `CD5JJXK6OD767DXTKY246IGAOMRSOOI2UG2HT3QR3VUYIAIEWRTBTXID` (hardened code with older doc comments, same logic) and `CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR` (before the security fixes).
 
-## Verified Stellar Testnet Deployment (Protocol 30 "Bell")
+### Transactions on the current contract
 
-- **Network:** Stellar Testnet (`Test SDF Network ; September 2015`)
-- **Contract ID:** [`CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR`](https://stellar.expert/explorer/testnet/contract/CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR)
-- **WASM Hash:** `4e4b450a23fb90776cbdc70f704e622e260ad0e64f4db910eea64c4c61cbd376` (24 KB optimized `wasm32v1-none`)
-- **Vault Token SAC (Native XLM):** `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
-- **Toolchain:** `stellar-cli 30.0.1` · `soroban-sdk 30.0.0` · `@stellar/stellar-sdk 17.4.0` · Node 22+
+All hashes below were checked as successful on Horizon Testnet.
 
-### Verified Live Testnet Transactions
-
-| Flow / Action | On-Chain Outcome | Stellar Expert Proof |
+| Step | Result | Transaction |
 |---|---|---|
-| Contract Deploy | Deployed `AgentPolicySmartAccount` | [`c8f95846...`](https://stellar.expert/explorer/testnet/tx/c8f958468dbf95bc6ae4cd8d76270796fbbd90cfc6116a58a3323eaf1c1ca67) |
-| Initialize Vault | Owner + XLM SAC bound | [`322e7616...`](https://stellar.expert/explorer/testnet/tx/322e7616b99cc616c7cf7fb41762ba369af2c99a642d1bc621cb9b08db990450) |
-| Deposit 500 XLM | Vault funded via SAC transfer | [`0ddc6fd0...`](https://stellar.expert/explorer/testnet/tx/0ddc6fd032e67c5c0cff34edd7a80c5fb0051381213818a7318769482e045a9f) |
-| Create Agent Session | 10 XLM/tx, 100 XLM/24h, allowlist, ms-TTL | [`1f56f6f5...`](https://stellar.expert/explorer/testnet/tx/1f56f6f51c0d864c61c404ab214f19d36e6c28d717005e837e9d010107448ecb) |
-| **Flow 1: Allowed x402 Spend** | `SpendApproved` (0.5 XLM) → HTTP 200 | [`48779e59...`](https://stellar.expert/explorer/testnet/tx/48779e5951db54dca259e533fc1f9a4e3625bd28a12fa38bac573c123a6f5312) |
-| **Flow 2A: Rogue MPP Merchant** | `SpendBlocked` (Code 9, 0 XLM moved) | [`63778822...`](https://stellar.expert/explorer/testnet/tx/6377882260860c08597882b77166d0cdd4d938677788c545ef23d2f34fa7757e) |
-| **Flow 2B: Over-Cap Spike (25 XLM)** | `SpendBlocked` (Code 10, 0 XLM moved) | [`2665d12e...`](https://stellar.expert/explorer/testnet/tx/2665d12eb2c1d9cf843aef681859f0dc4b908837573766f60f6e328e203d1f3d) |
-| **Flow 3: Kill-Switch Freeze** | `AgentFrozen` emitted on-chain | [`5db86665...`](https://stellar.expert/explorer/testnet/tx/5db86665b2cc9d1dd09ba82b740777dbb9cd1c6091b243f47b9cd0c8680d70d4) |
-| **Flow 3: Blocked While Frozen** | `SpendBlocked` (Code 7, 0 XLM moved) | [`843b405f...`](https://stellar.expert/explorer/testnet/tx/843b405f21a6cfa9e1f698fc809ba562dd11980294f9e7dbea423f0681e4ded5) |
-| **Flow 3: Owner Unfreeze** | `AgentUnfrozen` restored | [`1bf2839f...`](https://stellar.expert/explorer/testnet/tx/1bf2839f1b525efd48b227757b2bb0508487606400713071bf5e029ed11c8cc2) |
+| Deploy | WASM already on Testnet, upload skipped | [2bace8fe](https://stellar.expert/explorer/testnet/tx/2bace8feb5cf41fe3f670ab87bfbb0c3f93f55104dcd4a02226bffd744be3db4) |
+| Initialize | owner and token set | [6ea691ad](https://stellar.expert/explorer/testnet/tx/6ea691add9eb7e0ceba079a37e2db6401ded58cbf64f9adb6905a7b9a26b3638) |
+| Deposit | 500 XLM into vault | [8f9a70f4](https://stellar.expert/explorer/testnet/tx/8f9a70f4a7825447bc5701e474fc96a1554529a6ad700203076d970a91909d91) |
+| Create session | policy stored | [71360a6e](https://stellar.expert/explorer/testnet/tx/71360a6eecfdbed2227dc3dacf092e95c243836cb444586a5f11284e403e6e70) |
+| Flow 1: allowed payment | 0.5 XLM, `spend_approved` | [077aa300](https://stellar.expert/explorer/testnet/tx/077aa300717fdeb97830def9b0fa953e7d598215927910d8b403624bf60589a2) |
+| Flow 2A: unlisted merchant | blocked, code 9, 0 XLM moved | [eeae11f7](https://stellar.expert/explorer/testnet/tx/eeae11f79a004d84fb826c9b4b4f7cc29333c58c674bab16bce6325b766f6d56) |
+| Flow 2B: 25 XLM over 10 XLM cap | blocked, code 10, 0 XLM moved | [96258095](https://stellar.expert/explorer/testnet/tx/96258095dfa6b0433665ecf282278d027878a1ea8f171510744d5184d0614253) |
+| Escalation requested | 15 XLM, agent signed | [45410860](https://stellar.expert/explorer/testnet/tx/45410860a8edda763f61c96da2abd856f0214b8738048e4d5b00865e7c1af1ba) |
+| Escalation approved | 15 XLM paid, owner signed | [ce8b1470](https://stellar.expert/explorer/testnet/tx/ce8b1470be52269a77893c1eb0acd72655a87b391b2476193ba147bdb1136e0e) |
+| Flow 3: kill-switch | `agent_frozen` | [313ac272](https://stellar.expert/explorer/testnet/tx/313ac2722fcf510e215c67eac4899dc2179142b5f39368abd79e68436ee1fca5) |
+| Flow 3: payment while frozen | blocked, code 7, 0 XLM moved | [a53e9bbd](https://stellar.expert/explorer/testnet/tx/a53e9bbde53f97258ce2c11d6dc483400463e0f2c259b1e4d4a06db383e55708) |
+| Flow 3: unfreeze | `agent_unfrozen` | [93cfbb80](https://stellar.expert/explorer/testnet/tx/93cfbb8013390788e112b4260c1b69e0f5aecf4b83609f59e73d192bd9162a77) |
 
----
+### Policy reason codes
 
-## How to Run (One-Command Judge Verification)
+| Code | Meaning |
+|---|---|
+| 6 | Global freeze active |
+| 7 | Agent frozen by kill-switch |
+| 8 | Session expired |
+| 9 | Merchant not allowlisted |
+| 10 | Per-transaction cap exceeded |
+| 11 | 24h budget exceeded |
+| 12 | Duplicate request id |
 
-### 1. Run Soroban Smart Contract Tests (14 tests)
-```bash
-npm run test:contracts
-```
+## How to run
 
-### 2. Install Dependencies & Run Middleware Unit Tests
+Requirements: Node.js 22 or newer. Rust with the `wasm32v1-none` target and Stellar CLI 30.x are needed only for the contract tests and builds.
+
 ```bash
 npm install
-npm run test:middleware
-```
-
-### 3. Verify Live Stellar Testnet State & Events (Zero Config)
-```bash
 npm run demo:testnet
 ```
-*(Queries the live deployed Testnet contract and prints verified on-chain `SpendApproved`, `SpendBlocked`, and `AgentFrozen` events. If `.env.local` includes Testnet owner/agent secret keys, it also spins up a local HTTP 402 server and executes all 3 live write flows end-to-end.)*
 
-### 4. Launch the Spend Observatory & Interactive Judge Sandbox
+`npm run demo:testnet` needs no keys or `.env` file. It reads the published deployment above, then creates four new Testnet accounts with Friendbot, deploys the committed WASM as a fresh vault, and runs the allowed, blocked, escalation and kill-switch flows against it with real transactions. It prints each transaction link and exits non-zero if a check fails. Add `-- --read-only` to only read the published deployment.
+
+Other commands:
+
 ```bash
-npm run dev
-# Open http://localhost:3000
+npm run test:contracts     # cargo test, 14 tests
+npm run test:middleware    # header parsing and formatting tests
+npm run build              # Next.js production build
+npm run dev                # dashboard at http://localhost:3000
 ```
 
----
+To rebuild the contract:
 
-## Honest Scope & Disclosure
+```bash
+cd contracts && stellar contract build
+cp target/wasm32v1-none/release/sentinel402_agent_policy.wasm wasm/
+```
 
-- Deployed on **Stellar Testnet** using the native XLM Stellar Asset Contract (`CDLZFC3S...`) so any judge can inspect balances and events immediately via Friendbot and Stellar Expert. The contract is asset-agnostic and accepts any SAC token address (e.g., USDC SAC) at `initialize`.
-- In `soroban-sdk 30.0.0`, `env.ledger().timestamp()` returns ledger close time in seconds; Sentinel402 normalizes all session TTLs, rolling 24h windows, and escalation expiries into millisecond units (`u64`, `timestamp * 1000`) for direct parity with x402/MPP client millisecond timestamps and Protocol 30 RPC close-time telemetry.
-- All code in this repository was written fresh during the **Dec 14–29, 2026** Stellar Hacks: Full Orbit window.
+### Web dashboard
 
----
+The dashboard shows vault balance, session policy, budget use, session expiry countdown and recent contract events from Soroban RPC, refreshed every 15 seconds. The sandbox buttons submit real Testnet transactions for flows 1, 2A, 2B and the kill-switch. They are signed by Testnet demo keys stored as server environment variables on the hosted app, so a visitor does not need a wallet.
+
+## Honest scope
+
+- Testnet only. The vault uses the native XLM SAC; `initialize` accepts any SAC token address.
+- Time: `soroban-sdk` 30.0.0 exposes ledger close time in seconds. The contract stores expiries in milliseconds as `timestamp * 1000`, so expiry is enforced at ledger-close (second) granularity.
+- Authorization: ordinary account signatures via `require_auth`, as described above. No custom account, passkeys or Protocol 27 delegation.
+- Payments: custom `X-Payment-*` headers following the x402 pattern. The x402 reference libraries and MPP are not integrated, and there are no payment channels or streaming payments.
+- Demo merchant: `/api/x402-merchant` verifies receipts on-chain, but it is stateless and does not record used receipts, so a valid receipt can be presented again. It also serves fixed demo data.
+- Escalation: implemented in the contract and covered by tests and the CLI demo. The web dashboard does not have an escalation button.
+- Hosted sandbox: anyone can press the sandbox buttons. They only act on this Testnet demo vault with Testnet XLM.
+- `guarded_spend` records blocked attempts on-chain, which costs a transaction fee even though no tokens move. The client can skip this by setting `recordBlockedOnChain: false`, in which case a blocked attempt is only reported locally.
+- Session expiry (Flow 3 by TTL) is covered by the Rust tests; the live Testnet runs demonstrate the kill-switch.
 
 ## Contributors
 
-- **Godrich Armah (Royale Alaka)** — [@RicheySon](https://github.com/RicheySon)
-- **dcablorh** — [@dcablorh](https://github.com/dcablorh)
-- **Richmond Andoh** — [@Richmond-Andoh](https://github.com/Richmond-Andoh)
+- Godrich Armah (Royale Alaka), [@RicheySon](https://github.com/RicheySon)
+- dcablorh, [@dcablorh](https://github.com/dcablorh)
+- Richmond Andoh, [@Richmond-Andoh](https://github.com/Richmond-Andoh)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

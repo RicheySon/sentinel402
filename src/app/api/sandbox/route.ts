@@ -5,6 +5,7 @@ import {
   executeGuardedSpend,
   freezeAgentOnChain,
   randomRequestIdHex,
+  verifyPaymentReceipt,
   unfreezeAgentOnChain,
 } from "@/lib/sentinel-sdk";
 import { SENTINEL_CONFIG, xlmToStroops } from "@/lib/config";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         flow,
-        summary: "Owner unfroze agent session on-chain (delegated spending restored).",
+        summary: "Owner unfroze the agent session on-chain (agent spending restored).",
         txHash: res.txHash,
         ledger: res.ledger,
         explorerUrl: res.explorerUrl,
@@ -59,18 +60,16 @@ export async function POST(req: NextRequest) {
     const requestIdHex = randomRequestIdHex();
     let merchant: string = SENTINEL_CONFIG.allowlistedMerchant;
     let amountStroops = xlmToStroops(0.5);
-    let protocol: "x402" | "mpp" = "x402";
+    const protocol = "x402";
     let resource = "/api/x402-merchant?mode=allowlisted";
 
     if (flow === "rogue_merchant") {
       merchant = SENTINEL_CONFIG.rogueMerchant;
       amountStroops = xlmToStroops(2.0);
-      protocol = "mpp";
       resource = "/api/x402-merchant?mode=rogue";
     } else if (flow === "over_cap") {
       merchant = SENTINEL_CONFIG.allowlistedMerchant;
       amountStroops = xlmToStroops(25.0);
-      protocol = "x402";
       resource = "/api/x402-merchant?mode=overcap";
     }
 
@@ -98,18 +97,31 @@ export async function POST(req: NextRequest) {
       requestIdHex,
     });
 
+    // Step 3: the same receipt check the merchant endpoint (/api/x402-merchant)
+    // performs: only an approved spend unlocks the resource.
+    const receiptCheck =
+      settlement.outcome === "APPROVED"
+        ? await verifyPaymentReceipt({
+            txHash: settlement.txHash,
+            merchant,
+            amountStroops,
+            requestIdHex,
+          })
+        : { valid: false, reason: "Payment blocked by policy; no receipt issued" };
+
     return NextResponse.json({
       ok: true,
       flow,
+      receiptCheck,
       httpChallengeStatus: 402,
       challengeHeaders,
       preSignCheck,
       settlement,
-      finalApiStatus: settlement.outcome === "APPROVED" ? 200 : 402,
+      finalApiStatus: receiptCheck.valid ? 200 : 402,
       summary:
         settlement.outcome === "APPROVED"
-          ? `HTTP 402 settled on Stellar Testnet (${Number(amountStroops) / 1e7} XLM) → API returned 200 OK.`
-          : `Firewall BLOCKED payment on-chain (0 XLM moved): ${settlement.reasonLabel}.`,
+          ? `Settled on Stellar Testnet (${Number(amountStroops) / 1e7} XLM); receipt ${receiptCheck.valid ? "verified" : "NOT verified"} against the spend_approved event.`
+          : `Blocked on-chain, 0 XLM moved: ${settlement.reasonLabel}.`,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Sandbox execution failed";

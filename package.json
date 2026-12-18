@@ -2,7 +2,7 @@
   "name": "sentinel402",
   "version": "1.0.0",
   "private": true,
-  "description": "Sentinel402 — On-Chain Spend Firewall & Streaming Budget Controller for x402 & MPP AI Agents on Stellar Protocol 30",
+  "description": "Sentinel402: on-chain spending policy vault for AI agents paying HTTP 402 (x402) APIs on Stellar",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

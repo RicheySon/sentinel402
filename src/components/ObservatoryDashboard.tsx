@@ -127,7 +127,7 @@ export default function ObservatoryDashboard() {
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                On-Chain Spend Firewall &amp; Streaming Budget Controller for x402 &amp; MPP AI Agents
+                On-chain spending policy vault for AI agents paying HTTP 402 (x402) APIs
               </p>
             </div>
           </div>
@@ -178,7 +178,7 @@ export default function ObservatoryDashboard() {
               {vault ? `${formatStroops(vault.vaultBalanceStroops)} XLM` : "—"}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Non-custodial Soroban SAC smart vault
+              Holds the owner's deposited XLM (SAC)
             </p>
           </div>
 
@@ -251,7 +251,7 @@ export default function ObservatoryDashboard() {
                 </h2>
               </div>
               <p className="mt-1 text-xs text-slate-400">
-                Execute real HTTP 402 / MPP agent requests against the deployed Soroban contract on
+                Submit real agent payment attempts to the deployed Soroban contract on
                 Stellar Testnet. Every click submits a real Testnet transaction and emits verifiable
                 Soroban events.
               </p>
@@ -301,7 +301,7 @@ export default function ObservatoryDashboard() {
                   <ShieldAlert className="h-4 w-4 text-rose-400" />
                 </div>
                 <h3 className="mt-2.5 text-sm font-semibold text-white">
-                  Rogue MPP Merchant (2.0 XLM)
+                  Unallowlisted Merchant (2.0 XLM)
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
                   Unallowlisted payee → blocked on-chain (Code 9), 0 XLM moved, SpendBlocked logged.
@@ -328,7 +328,7 @@ export default function ObservatoryDashboard() {
                   Over-Cap Spike (25.0 XLM)
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  Exceeds 10 XLM per-tx limit → blocked (Code 10) &amp; flagged for human escalation.
+                  Exceeds the 10 XLM per-tx limit → blocked (Code 10), 0 XLM moved.
                 </p>
               </div>
               <div className="mt-3 font-mono text-xs text-amber-300">
@@ -361,7 +361,7 @@ export default function ObservatoryDashboard() {
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
                   {session?.frozen
-                    ? "Restore delegated x402/MPP spending for this agent session on-chain."
+                    ? "Restore agent spending for this session on-chain."
                     : "Immediately freeze agent spend authority on-chain; all spends fail with Code 7."}
                 </p>
               </div>
@@ -437,10 +437,10 @@ export default function ObservatoryDashboard() {
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Policy Inspector */}
           <div className="space-y-4 rounded-2xl border border-slate-800/80 bg-[#0d111a] p-6 lg:col-span-4">
-            <h2 className="text-base font-semibold text-white">Delegated Agent Policy</h2>
+            <h2 className="text-base font-semibold text-white">Agent Session Policy</h2>
             <div className="space-y-3 text-xs">
               <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-                <div className="text-slate-400">Delegated Agent Key</div>
+                <div className="text-slate-400">Agent Key (signs agent.require_auth)</div>
                 <div className="mt-1 break-all font-mono text-slate-200">
                   {session?.agent || SENTINEL_CONFIG.agentPublicKey}
                 </div>
@@ -583,6 +583,16 @@ export default function ObservatoryDashboard() {
               </table>
             </div>
           </div>
+        </section>
+        <section className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-5 text-xs text-slate-400">
+          <h2 className="text-sm font-semibold text-slate-200">Scope and trust notes</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>The agent key is an ordinary Stellar account. The vault contract checks <code>agent.require_auth()</code> and then applies the stored policy. This is not a custom smart account and does not use Protocol 27 delegated signers.</li>
+            <li>Session expiry and the 24h budget window are stored in milliseconds, but ledger time is in whole seconds, so enforcement is accurate to the ledger close.</li>
+            <li>Sandbox buttons sign with Testnet-only demo keys held by this server, so no wallet is needed. Anyone can press them; they only move Testnet XLM inside this demo vault.</li>
+            <li>The dashboard polls the Soroban RPC every 15 seconds; it is not a push stream.</li>
+            <li>Payments follow the x402 HTTP 402 pattern with custom <code>X-Payment-*</code> headers. No MPP library or payment channel is integrated.</li>
+          </ul>
         </section>
       </main>
     </div>

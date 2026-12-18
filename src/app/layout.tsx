@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sentinel402 — On-Chain Spend Firewall for x402 & MPP AI Agents on Stellar",
+  title: "Sentinel402 — On-Chain Spend Firewall for x402 AI Agents on Stellar",
   description:
-    "Non-custodial Soroban Protocol 30 policy firewall, delegated agent session keys, millisecond TTLs, instant kill-switch, and live getEvents Spend Observatory on Stellar Testnet.",
+    "Soroban policy vault that limits what an AI agent key can spend on HTTP 402 payments: per-transaction and daily caps, merchant allowlist, session expiry, owner kill-switch, and a getEvents dashboard. Stellar Testnet.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -27,7 +27,7 @@ export const FIREWALL_REASON_MAP: Record<number, { code: string; label: string; 
   5: { code: "SESSION_NOT_FOUND", label: "Agent Session Not Found", severity: "critical" },
   6: { code: "GLOBAL_FROZEN", label: "Global Circuit-Breaker Active", severity: "critical" },
   7: { code: "AGENT_FROZEN", label: "Kill-Switch Active (Agent Frozen)", severity: "critical" },
-  8: { code: "SESSION_EXPIRED", label: "CAP-88 Millisecond Session TTL Expired", severity: "critical" },
+  8: { code: "SESSION_EXPIRED", label: "Session TTL Expired", severity: "critical" },
   9: { code: "MERCHANT_NOT_ALLOWLISTED", label: "Merchant Not in On-Chain Allowlist", severity: "critical" },
   10: { code: "PER_TX_CAP_EXCEEDED", label: "Per-Transaction Spend Cap Exceeded", severity: "warn" },
   11: { code: "DAILY_CAP_EXCEEDED", label: "Rolling 24h Daily Spend Cap Exceeded", severity: "critical" },

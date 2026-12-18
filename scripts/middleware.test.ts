@@ -22,10 +22,10 @@ test("x402 challenge header builder and parser roundtrip", () => {
   assert.equal(parsed.resource, "/api/market-feed");
 });
 
-test("mpp challenge header parsing", () => {
+test("custom protocol label header parsing", () => {
   const headers = new Headers(
     buildX402ChallengeHeaders({
-      protocol: "mpp",
+      protocol: "custom_label",
       merchant: "GDLESIIE6VTHEORHCUXERMWRKCJ5VM54DGWUPQNUHVIGFF6ML6CJ23RP",
       amountStroops: 250000000n,
       resource: "/api/unverified-llm",
@@ -33,7 +33,7 @@ test("mpp challenge header parsing", () => {
   );
   const parsed = parseX402Challenge(headers);
   assert.ok(parsed);
-  assert.equal(parsed.protocol, "mpp");
+  assert.equal(parsed.protocol, "custom_label");
   assert.equal(parsed.amountStroops, 250000000n);
 });
 

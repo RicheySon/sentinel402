@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import {
   Address,
   Contract,
+  Operation,
+  StrKey,
   Keypair,
   Networks,
   TransactionBuilder,
@@ -13,7 +15,7 @@ import {
 import { FIREWALL_REASON_MAP, SENTINEL_CONFIG } from "./config";
 
 export interface X402Challenge {
-  protocol: "x402" | "mpp";
+  protocol: string;
   merchant: string;
   amountStroops: bigint;
   asset: string;
@@ -103,7 +105,7 @@ export function randomRequestIdHex(): string {
 }
 
 export function buildX402ChallengeHeaders(challenge: {
-  protocol: "x402" | "mpp";
+  protocol: string;
   merchant: string;
   amountStroops: bigint | string;
   resource: string;
@@ -136,8 +138,9 @@ export function parseX402Challenge(headers: Headers | Record<string, string | un
   const merchant = get("x-payment-merchant");
   const amountRaw = get("x-payment-amount-stroops");
   const requestIdHex = get("x-payment-request-id") || randomRequestIdHex();
+  // Free-form label recorded on-chain in the spend event (defaults to "x402").
   const protocolRaw = (get("x-payment-protocol") || "x402").toLowerCase();
-  const protocol: "x402" | "mpp" = protocolRaw === "mpp" ? "mpp" : "x402";
+  const protocol = /^[a-z0-9_]{1,32}$/.test(protocolRaw) ? protocolRaw : "x402";
   const asset = get("x-payment-asset") || SENTINEL_CONFIG.tokenSymbol;
   const resource = get("x-payment-resource") || "/";
   const description = get("x-payment-description") || undefined;
@@ -332,7 +335,7 @@ export async function executeGuardedSpend(params: {
   agentSecret: string;
   merchant: string;
   amountStroops: bigint;
-  protocol: "x402" | "mpp";
+  protocol: string;
   requestIdHex?: string;
   contractId?: string;
 }): Promise<GuardedSpendResult> {
@@ -516,7 +519,7 @@ export async function fetchRecentEvents(
 }
 
 /**
- * Drop-in x402 / MPP Agent Pre-Sign Policy Middleware Fetch Wrapper.
+ * x402 Agent Pre-Sign Policy Middleware Fetch Wrapper.
  * Intercepts HTTP 402 Payment Required challenges, screens against on-chain Soroban policy,
  * settles via guarded_spend on Stellar Testnet, and retries with X-Payment-Receipt.
  */
@@ -546,7 +549,7 @@ export function createSentinelFetch(options: {
       return { response: firstRes };
     }
 
-    // Step 1: Zero-fee Soroban pre-sign simulation screening
+    // Step 1: Read-only Soroban simulation of check_policy (no transaction submitted)
     const preSignCheck = await checkPolicyOnChain(
       agentPub,
       challenge.merchant,
@@ -581,4 +584,219 @@ export function createSentinelFetch(options: {
     const paidRes = await fetch(url, { ...init, headers: retryHeaders });
     return { response: paidRes, payment, preSignCheck, challenge };
   };
+}
+
+export interface TxResult {
+  txHash: string;
+  ledger: number;
+  explorerUrl: string;
+}
+
+function txResult(hash: string, ledger: number): TxResult {
+  return { txHash: hash, ledger, explorerUrl: SENTINEL_CONFIG.explorerBaseUrl + "/tx/" + hash };
+}
+
+async function submitOperation(
+  server: rpc.Server,
+  signer: Keypair,
+  op: xdr.Operation
+): Promise<{ hash: string; ledger: number; returnValue?: xdr.ScVal }> {
+  const account = await server.getAccount(signer.publicKey());
+  const tx = new TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(op)
+    .setTimeout(60)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(signer);
+  const sent = await server.sendTransaction(prepared);
+  if (sent.status === "ERROR") {
+    throw new Error("sendTransaction failed: " + JSON.stringify(sent.errorResult));
+  }
+  for (let i = 0; i < 40; i++) {
+    const res = await server.getTransaction(sent.hash);
+    if (res.status === "SUCCESS") {
+      return { hash: sent.hash, ledger: res.ledger, returnValue: res.returnValue };
+    }
+    if (res.status === "FAILED") throw new Error("Transaction " + sent.hash + " failed on-chain");
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  throw new Error("Timed out waiting for transaction " + sent.hash);
+}
+
+/** Fund a Testnet account through Friendbot. */
+export async function fundWithFriendbot(publicKey: string): Promise<void> {
+  const res = await fetch("https://friendbot.stellar.org/?addr=" + encodeURIComponent(publicKey));
+  if (!res.ok && res.status !== 400) {
+    throw new Error("Friendbot funding failed for " + publicKey + ": HTTP " + res.status);
+  }
+  const server = getRpcServer();
+  for (let i = 0; i < 20; i++) {
+    try {
+      await server.getAccount(publicKey);
+      return;
+    } catch {
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  throw new Error("Account " + publicKey + " not visible on Testnet after Friendbot");
+}
+
+/** Upload WASM and deploy a new contract instance signed by deployerSecret. */
+export async function deployContractFromWasm(
+  deployerSecret: string,
+  wasm: Uint8Array
+): Promise<{ contractId: string; uploadTx: string; deployTx: string }> {
+  const server = getRpcServer();
+  const kp = Keypair.fromSecret(deployerSecret);
+  const upload = await submitOperation(server, kp, Operation.uploadContractWasm({ wasm }));
+  if (!upload.returnValue) throw new Error("Upload returned no WASM hash");
+  const wasmHash = Buffer.from(scValToNative(upload.returnValue) as Uint8Array);
+  const deploy = await submitOperation(
+    server,
+    kp,
+    Operation.createCustomContract({
+      address: Address.fromString(kp.publicKey()),
+      wasmHash,
+    })
+  );
+  if (!deploy.returnValue) throw new Error("Deploy returned no contract address");
+  const contractId = String(scValToNative(deploy.returnValue));
+  return { contractId, uploadTx: upload.hash, deployTx: deploy.hash };
+}
+
+export async function initializeVault(ownerSecret: string, tokenSac: string, contractId: string): Promise<TxResult> {
+  const owner = Keypair.fromSecret(ownerSecret).publicKey();
+  const { hash, ledger } = await invokeContractWrite(getRpcServer(), contractId, ownerSecret, "initialize", [
+    new Address(owner).toScVal(),
+    new Address(tokenSac).toScVal(),
+  ]);
+  return txResult(hash, ledger);
+}
+
+export async function depositToVault(fromSecret: string, amountStroops: bigint, contractId: string): Promise<TxResult> {
+  const from = Keypair.fromSecret(fromSecret).publicKey();
+  const { hash, ledger } = await invokeContractWrite(getRpcServer(), contractId, fromSecret, "deposit", [
+    new Address(from).toScVal(),
+    nativeToScVal(amountStroops, { type: "i128" }),
+  ]);
+  return txResult(hash, ledger);
+}
+
+export async function createAgentSession(params: {
+  ownerSecret: string;
+  agent: string;
+  perTxCapStroops: bigint;
+  dailyCapStroops: bigint;
+  ttlMs: bigint;
+  allowlist: string[];
+  label: string;
+  contractId: string;
+}): Promise<TxResult> {
+  const { hash, ledger } = await invokeContractWrite(
+    getRpcServer(),
+    params.contractId,
+    params.ownerSecret,
+    "create_session",
+    [
+      new Address(params.agent).toScVal(),
+      nativeToScVal(params.perTxCapStroops, { type: "i128" }),
+      nativeToScVal(params.dailyCapStroops, { type: "i128" }),
+      nativeToScVal(params.ttlMs, { type: "u64" }),
+      xdr.ScVal.scvVec(params.allowlist.map((a) => new Address(a).toScVal())),
+      nativeToScVal(params.label, { type: "symbol" }),
+    ]
+  );
+  return txResult(hash, ledger);
+}
+
+export async function requestEscalationOnChain(params: {
+  agentSecret: string;
+  merchant: string;
+  amountStroops: bigint;
+  requestIdHex: string;
+  ttlMs: bigint;
+  contractId?: string;
+}): Promise<TxResult> {
+  const agent = Keypair.fromSecret(params.agentSecret).publicKey();
+  const { hash, ledger } = await invokeContractWrite(
+    getRpcServer(),
+    params.contractId || SENTINEL_CONFIG.contractId,
+    params.agentSecret,
+    "request_escalation",
+    [
+      new Address(agent).toScVal(),
+      new Address(params.merchant).toScVal(),
+      nativeToScVal(params.amountStroops, { type: "i128" }),
+      nativeToScVal(Buffer.from(params.requestIdHex, "hex"), { type: "bytes" }),
+      nativeToScVal("x402", { type: "symbol" }),
+      nativeToScVal(params.ttlMs, { type: "u64" }),
+    ]
+  );
+  return txResult(hash, ledger);
+}
+
+export async function approveEscalationOnChain(
+  ownerSecret: string,
+  requestIdHex: string,
+  contractId = SENTINEL_CONFIG.contractId
+): Promise<TxResult> {
+  const { hash, ledger } = await invokeContractWrite(getRpcServer(), contractId, ownerSecret, "approve_escalation", [
+    nativeToScVal(Buffer.from(requestIdHex, "hex"), { type: "bytes" }),
+  ]);
+  return txResult(hash, ledger);
+}
+
+export interface ReceiptVerification {
+  valid: boolean;
+  reason: string;
+}
+
+/**
+ * Merchant-side receipt check: the receipt tx must have succeeded and contain a
+ * spend_approved event from this policy contract paying exactly merchant
+ * exactly amountStroops, optionally bound to requestIdHex.
+ */
+export async function verifyPaymentReceipt(params: {
+  txHash: string;
+  merchant: string;
+  amountStroops: bigint;
+  requestIdHex?: string | null;
+  contractId?: string;
+}): Promise<ReceiptVerification> {
+  const contractId = params.contractId || SENTINEL_CONFIG.contractId;
+  if (!/^[0-9a-fA-F]{64}$/.test(params.txHash)) {
+    return { valid: false, reason: "Receipt is not a Stellar transaction hash" };
+  }
+  const server = getRpcServer();
+  let tx: rpc.Api.GetTransactionResponse | undefined;
+  for (let i = 0; i < 10; i++) {
+    tx = await server.getTransaction(params.txHash);
+    if (tx.status !== "NOT_FOUND") break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (!tx || tx.status !== "SUCCESS") {
+    return { valid: false, reason: "Transaction not found or not successful (" + (tx?.status ?? "unknown") + ")" };
+  }
+  const events = tx.events?.contractEventsXdr ?? [];
+  for (const op of events) {
+    for (const ev of op) {
+      const cid = ev.contractId ? StrKey.encodeContract(ev.contractId.toXDR()) : null;
+      if (cid !== contractId) continue;
+      const v0 = ev.body.v0;
+      const topics = v0.topics.map((t) => scValToNative(t));
+      if (topics[0] !== "spend_approved") continue;
+      if (topics[2] !== params.merchant) continue;
+      const data = scValToNative(v0.data) as { amount?: bigint; request_id?: Uint8Array | Buffer };
+      if (BigInt(data.amount ?? -1) !== params.amountStroops) continue;
+      if (params.requestIdHex) {
+        const rid = data.request_id ? Buffer.from(data.request_id).toString("hex") : "";
+        if (rid !== params.requestIdHex.toLowerCase()) continue;
+      }
+      return { valid: true, reason: "spend_approved event matches merchant, amount and request id" };
+    }
+  }
+  return { valid: false, reason: "No matching spend_approved event from the policy contract" };
 }

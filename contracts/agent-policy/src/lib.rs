@@ -13,7 +13,9 @@ use events::{
 use soroban_sdk::{contract, contractimpl, token, Address, BytesN, Env, Symbol, Vec};
 pub use types::{
     AgentSession, DataKey, EscalatedPayment, FirewallError, FirewallStats, PolicyDecision,
-    SpendOutcome, SpendReceipt, VaultConfig, DEFAULT_ESCALATION_TTL_MS, ROLLING_EPOCH_MS,
+    SpendOutcome, SpendReceipt, VaultConfig, DEFAULT_ESCALATION_TTL_MS, INSTANCE_BUMP_AMOUNT,
+    INSTANCE_LIFETIME_THRESHOLD, MAX_AGENTS, MAX_ALLOWLIST_SIZE, MAX_ESCALATION_TTL_MS,
+    PERSISTENT_BUMP_AMOUNT, PERSISTENT_LIFETIME_THRESHOLD, ROLLING_EPOCH_MS,
 };
 
 #[contract]
@@ -22,6 +24,20 @@ pub struct AgentPolicySmartAccount;
 impl AgentPolicySmartAccount {
     fn now_ms(env: &Env) -> u64 {
         env.ledger().timestamp().saturating_mul(1000)
+    }
+
+    fn bump_instance(env: &Env) {
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
+    }
+
+    fn bump_persistent(env: &Env, key: &DataKey) {
+        env.storage().persistent().extend_ttl(
+            key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
     }
 
     fn load_config(env: &Env) -> Result<VaultConfig, FirewallError> {
@@ -56,9 +72,15 @@ impl AgentPolicySmartAccount {
     }
 
     fn save_session(env: &Env, session: &AgentSession) {
-        env.storage()
-            .persistent()
-            .set(&DataKey::Session(session.agent.clone()), session);
+        let key = DataKey::Session(session.agent.clone());
+        env.storage().persistent().set(&key, session);
+        Self::bump_persistent(env, &key);
+    }
+
+    fn mark_request_processed(env: &Env, request_id: &BytesN<32>) {
+        let key = DataKey::ProcessedReq(request_id.clone());
+        env.storage().persistent().set(&key, &true);
+        Self::bump_persistent(env, &key);
     }
 
     fn is_allowlisted(allowlist: &Vec<Address>, merchant: &Address) -> bool {
@@ -68,6 +90,23 @@ impl AgentPolicySmartAccount {
             }
         }
         false
+    }
+
+    fn deduplicate_allowlist(env: &Env, allowlist: &Vec<Address>) -> Result<Vec<Address>, FirewallError> {
+        let mut deduped: Vec<Address> = Vec::new(env);
+        let contract_addr = env.current_contract_address();
+        for addr in allowlist.iter() {
+            if addr == contract_addr {
+                return Err(FirewallError::InvalidPolicy);
+            }
+            if !Self::is_allowlisted(&deduped, &addr) {
+                if deduped.len() >= MAX_ALLOWLIST_SIZE {
+                    return Err(FirewallError::InvalidPolicy);
+                }
+                deduped.push_back(addr);
+            }
+        }
+        Ok(deduped)
     }
 
     fn effective_spent(session: &AgentSession, now_ms: u64) -> (i128, u64) {
@@ -89,6 +128,9 @@ impl AgentPolicySmartAccount {
         if amount <= 0 {
             return Err(FirewallError::InvalidAmount);
         }
+        if *merchant == env.current_contract_address() {
+            return Err(FirewallError::InvalidPolicy);
+        }
         if config.global_frozen {
             return Err(FirewallError::GlobalFrozen);
         }
@@ -105,7 +147,10 @@ impl AgentPolicySmartAccount {
         if amount > session.per_tx_cap {
             return Err(FirewallError::PerTxCapExceeded);
         }
-        if spent.saturating_add(amount) > session.daily_cap {
+        let new_spent = spent
+            .checked_add(amount)
+            .ok_or(FirewallError::DailyCapExceeded)?;
+        if new_spent > session.daily_cap {
             return Err(FirewallError::DailyCapExceeded);
         }
         let token_client = token::Client::new(env, &config.token);
@@ -113,7 +158,7 @@ impl AgentPolicySmartAccount {
         if balance < amount {
             return Err(FirewallError::InsufficientVaultBalance);
         }
-        Ok(session.daily_cap.saturating_sub(spent.saturating_add(amount)))
+        Ok(session.daily_cap - new_spent)
     }
 }
 
@@ -145,6 +190,7 @@ impl AgentPolicySmartAccount {
         );
         let agents: Vec<Address> = Vec::new(&env);
         env.storage().instance().set(&DataKey::AgentList, &agents);
+        Self::bump_instance(&env);
         Ok(())
     }
 
@@ -155,6 +201,7 @@ impl AgentPolicySmartAccount {
         }
         from.require_auth();
         let config = Self::load_config(&env)?;
+        Self::bump_instance(&env);
         let token_client = token::Client::new(&env, &config.token);
         let contract_addr = env.current_contract_address();
         token_client.transfer(&from, &contract_addr, &amount);
@@ -168,8 +215,12 @@ impl AgentPolicySmartAccount {
         }
         let config = Self::load_config(&env)?;
         config.owner.require_auth();
-        let token_client = token::Client::new(&env, &config.token);
         let contract_addr = env.current_contract_address();
+        if to == contract_addr {
+            return Err(FirewallError::InvalidPolicy);
+        }
+        Self::bump_instance(&env);
+        let token_client = token::Client::new(&env, &config.token);
         if token_client.balance(&contract_addr) < amount {
             return Err(FirewallError::InsufficientVaultBalance);
         }
@@ -193,12 +244,38 @@ impl AgentPolicySmartAccount {
         if per_tx_cap <= 0 || daily_cap <= 0 || per_tx_cap > daily_cap || ttl_ms == 0 {
             return Err(FirewallError::InvalidPolicy);
         }
+        if agent == env.current_contract_address() {
+            return Err(FirewallError::InvalidPolicy);
+        }
+
+        let clean_allowlist = Self::deduplicate_allowlist(&env, &allowlist)?;
 
         let now_ms = Self::now_ms(&env);
+        let expires_at_ms = now_ms
+            .checked_add(ttl_ms)
+            .ok_or(FirewallError::InvalidPolicy)?;
+
         let existed = env
             .storage()
             .persistent()
             .has(&DataKey::Session(agent.clone()));
+
+        if !existed {
+            let mut agents: Vec<Address> = env
+                .storage()
+                .instance()
+                .get(&DataKey::AgentList)
+                .unwrap_or_else(|| Vec::new(&env));
+            if agents.len() >= MAX_AGENTS {
+                return Err(FirewallError::InvalidPolicy);
+            }
+            agents.push_back(agent.clone());
+            env.storage().instance().set(&DataKey::AgentList, &agents);
+
+            let mut stats = Self::load_stats(&env);
+            stats.active_sessions = stats.active_sessions.saturating_add(1);
+            Self::save_stats(&env, &stats);
+        }
 
         let session = AgentSession {
             agent: agent.clone(),
@@ -208,27 +285,14 @@ impl AgentPolicySmartAccount {
             spent_in_epoch: 0,
             epoch_start_ms: now_ms,
             created_at_ms: now_ms,
-            expires_at_ms: now_ms.saturating_add(ttl_ms),
+            expires_at_ms,
             frozen: false,
-            allowlist: allowlist.clone(),
+            allowlist: clean_allowlist.clone(),
             tx_count: 0,
             blocked_count: 0,
         };
         Self::save_session(&env, &session);
-
-        if !existed {
-            let mut agents: Vec<Address> = env
-                .storage()
-                .instance()
-                .get(&DataKey::AgentList)
-                .unwrap_or_else(|| Vec::new(&env));
-            agents.push_back(agent.clone());
-            env.storage().instance().set(&DataKey::AgentList, &agents);
-
-            let mut stats = Self::load_stats(&env);
-            stats.active_sessions = stats.active_sessions.saturating_add(1);
-            Self::save_stats(&env, &stats);
-        }
+        Self::bump_instance(&env);
 
         SessionCreated {
             agent,
@@ -236,7 +300,7 @@ impl AgentPolicySmartAccount {
             per_tx_cap,
             daily_cap,
             expires_at_ms: session.expires_at_ms,
-            allowlist_count: allowlist.len(),
+            allowlist_count: clean_allowlist.len(),
         }
         .publish(&env);
 
@@ -253,6 +317,10 @@ impl AgentPolicySmartAccount {
         let config = Self::load_config(&env)?;
         config.owner.require_auth();
 
+        if allowed && merchant == env.current_contract_address() {
+            return Err(FirewallError::InvalidPolicy);
+        }
+
         let mut session = Self::load_session(&env, &agent)?;
         let mut updated: Vec<Address> = Vec::new(&env);
         let mut found = false;
@@ -268,11 +336,15 @@ impl AgentPolicySmartAccount {
             }
         }
         if allowed && !found {
+            if updated.len() >= MAX_ALLOWLIST_SIZE {
+                return Err(FirewallError::InvalidPolicy);
+            }
             updated.push_back(merchant.clone());
         }
 
         session.allowlist = updated;
         Self::save_session(&env, &session);
+        Self::bump_instance(&env);
 
         AllowlistUpdated {
             agent,
@@ -296,6 +368,7 @@ impl AgentPolicySmartAccount {
         let mut session = Self::load_session(&env, &agent)?;
         session.frozen = true;
         Self::save_session(&env, &session);
+        Self::bump_instance(&env);
 
         AgentFrozen {
             agent,
@@ -315,6 +388,7 @@ impl AgentPolicySmartAccount {
         let mut session = Self::load_session(&env, &agent)?;
         session.frozen = false;
         Self::save_session(&env, &session);
+        Self::bump_instance(&env);
 
         AgentUnfrozen {
             agent,
@@ -331,6 +405,7 @@ impl AgentPolicySmartAccount {
         config.owner.require_auth();
         config.global_frozen = frozen;
         env.storage().instance().set(&DataKey::Config, &config);
+        Self::bump_instance(&env);
 
         GlobalFreezeToggled {
             frozen,
@@ -364,8 +439,11 @@ impl AgentPolicySmartAccount {
                 requires_escalation: false,
             }),
             Err(err) => {
-                let requires_escalation = err == FirewallError::PerTxCapExceeded
-                    && spent.saturating_add(amount) <= session.daily_cap;
+                let within_daily = spent
+                    .checked_add(amount)
+                    .map(|v| v <= session.daily_cap)
+                    .unwrap_or(false);
+                let requires_escalation = err == FirewallError::PerTxCapExceeded && within_daily;
                 Ok(PolicyDecision {
                     allowed: false,
                     reason_code: err as u32,
@@ -401,23 +479,24 @@ impl AgentPolicySmartAccount {
         let remaining_daily =
             Self::evaluate_policy(&env, &config, &session, &merchant, amount, now_ms)?;
 
+        // Checks-Effects-Interactions: commit all state mutations before external token transfer.
         let (spent, epoch_start) = Self::effective_spent(&session, now_ms);
-        session.spent_in_epoch = spent.saturating_add(amount);
+        session.spent_in_epoch = spent
+            .checked_add(amount)
+            .ok_or(FirewallError::DailyCapExceeded)?;
         session.epoch_start_ms = epoch_start;
         session.tx_count = session.tx_count.saturating_add(1);
         Self::save_session(&env, &session);
-
-        env.storage()
-            .persistent()
-            .set(&DataKey::ProcessedReq(request_id.clone()), &true);
-
-        let token_client = token::Client::new(&env, &config.token);
-        token_client.transfer(&env.current_contract_address(), &merchant, &amount);
+        Self::mark_request_processed(&env, &request_id);
 
         let mut stats = Self::load_stats(&env);
         stats.total_approved_txs = stats.total_approved_txs.saturating_add(1);
         stats.total_volume_settled = stats.total_volume_settled.saturating_add(amount);
         Self::save_stats(&env, &stats);
+        Self::bump_instance(&env);
+
+        let token_client = token::Client::new(&env, &config.token);
+        token_client.transfer(&env.current_contract_address(), &merchant, &amount);
 
         SpendApproved {
             agent: agent.clone(),
@@ -467,23 +546,24 @@ impl AgentPolicySmartAccount {
 
         match Self::evaluate_policy(&env, &config, &session, &merchant, amount, now_ms) {
             Ok(remaining_daily) => {
+                // Checks-Effects-Interactions: commit state before token transfer.
                 let (spent, epoch_start) = Self::effective_spent(&session, now_ms);
-                session.spent_in_epoch = spent.saturating_add(amount);
+                session.spent_in_epoch = spent
+                    .checked_add(amount)
+                    .ok_or(FirewallError::DailyCapExceeded)?;
                 session.epoch_start_ms = epoch_start;
                 session.tx_count = session.tx_count.saturating_add(1);
                 Self::save_session(&env, &session);
-
-                env.storage()
-                    .persistent()
-                    .set(&DataKey::ProcessedReq(request_id.clone()), &true);
-
-                let token_client = token::Client::new(&env, &config.token);
-                token_client.transfer(&env.current_contract_address(), &merchant, &amount);
+                Self::mark_request_processed(&env, &request_id);
 
                 let mut stats = Self::load_stats(&env);
                 stats.total_approved_txs = stats.total_approved_txs.saturating_add(1);
                 stats.total_volume_settled = stats.total_volume_settled.saturating_add(amount);
                 Self::save_stats(&env, &stats);
+                Self::bump_instance(&env);
+
+                let token_client = token::Client::new(&env, &config.token);
+                token_client.transfer(&env.current_contract_address(), &merchant, &amount);
 
                 SpendApproved {
                     agent: agent.clone(),
@@ -514,6 +594,7 @@ impl AgentPolicySmartAccount {
                 let mut stats = Self::load_stats(&env);
                 stats.total_blocked_txs = stats.total_blocked_txs.saturating_add(1);
                 Self::save_stats(&env, &stats);
+                Self::bump_instance(&env);
 
                 SpendBlocked {
                     agent,
@@ -546,9 +627,25 @@ impl AgentPolicySmartAccount {
         if amount <= 0 {
             return Err(FirewallError::InvalidAmount);
         }
+        if merchant == env.current_contract_address() {
+            return Err(FirewallError::InvalidPolicy);
+        }
         if config.global_frozen {
             return Err(FirewallError::GlobalFrozen);
         }
+        // Prevent request_id reuse or overwriting an existing pending/settled escalation.
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::ProcessedReq(request_id.clone()))
+            || env
+                .storage()
+                .persistent()
+                .has(&DataKey::Escalation(request_id.clone()))
+        {
+            return Err(FirewallError::DuplicateRequest);
+        }
+
         let session = Self::load_session(&env, &agent)?;
         let now_ms = Self::now_ms(&env);
         if session.frozen {
@@ -561,11 +658,26 @@ impl AgentPolicySmartAccount {
             return Err(FirewallError::MerchantNotAllowlisted);
         }
 
+        let (spent, _) = Self::effective_spent(&session, now_ms);
+        let projected = spent
+            .checked_add(amount)
+            .ok_or(FirewallError::DailyCapExceeded)?;
+        if projected > session.daily_cap {
+            return Err(FirewallError::DailyCapExceeded);
+        }
+
         let ttl = if escalation_ttl_ms == 0 {
             DEFAULT_ESCALATION_TTL_MS
         } else {
             escalation_ttl_ms
         };
+        if ttl > MAX_ESCALATION_TTL_MS {
+            return Err(FirewallError::InvalidPolicy);
+        }
+        let expires_at_ms = now_ms
+            .checked_add(ttl)
+            .ok_or(FirewallError::InvalidPolicy)?;
+
         let esc = EscalatedPayment {
             request_id: request_id.clone(),
             agent: agent.clone(),
@@ -573,12 +685,13 @@ impl AgentPolicySmartAccount {
             amount,
             protocol,
             created_at_ms: now_ms,
-            expires_at_ms: now_ms.saturating_add(ttl),
+            expires_at_ms,
             settled: false,
         };
-        env.storage()
-            .persistent()
-            .set(&DataKey::Escalation(request_id.clone()), &esc);
+        let esc_key = DataKey::Escalation(request_id.clone());
+        env.storage().persistent().set(&esc_key, &esc);
+        Self::bump_persistent(&env, &esc_key);
+        Self::bump_instance(&env);
 
         EscalationCreated {
             agent,
@@ -600,15 +713,24 @@ impl AgentPolicySmartAccount {
         let config = Self::load_config(&env)?;
         config.owner.require_auth();
 
+        let esc_key = DataKey::Escalation(request_id.clone());
         let mut esc: EscalatedPayment = env
             .storage()
             .persistent()
-            .get(&DataKey::Escalation(request_id.clone()))
+            .get(&esc_key)
             .ok_or(FirewallError::EscalationNotFound)?;
 
         if esc.settled {
             return Err(FirewallError::EscalationAlreadySettled);
         }
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::ProcessedReq(request_id.clone()))
+        {
+            return Err(FirewallError::DuplicateRequest);
+        }
+
         let now_ms = Self::now_ms(&env);
         if now_ms >= esc.expires_at_ms {
             return Err(FirewallError::EscalationExpired);
@@ -618,8 +740,21 @@ impl AgentPolicySmartAccount {
         }
 
         let mut session = Self::load_session(&env, &esc.agent)?;
+        if session.frozen {
+            return Err(FirewallError::AgentFrozen);
+        }
+        if now_ms >= session.expires_at_ms {
+            return Err(FirewallError::SessionExpired);
+        }
+        if !Self::is_allowlisted(&session.allowlist, &esc.merchant) {
+            return Err(FirewallError::MerchantNotAllowlisted);
+        }
+
         let (spent, epoch_start) = Self::effective_spent(&session, now_ms);
-        if spent.saturating_add(esc.amount) > session.daily_cap {
+        let new_spent = spent
+            .checked_add(esc.amount)
+            .ok_or(FirewallError::DailyCapExceeded)?;
+        if new_spent > session.daily_cap {
             return Err(FirewallError::DailyCapExceeded);
         }
 
@@ -628,28 +763,28 @@ impl AgentPolicySmartAccount {
         if token_client.balance(&contract_addr) < esc.amount {
             return Err(FirewallError::InsufficientVaultBalance);
         }
-        token_client.transfer(&contract_addr, &esc.merchant, &esc.amount);
 
-        session.spent_in_epoch = spent.saturating_add(esc.amount);
+        // Checks-Effects-Interactions: update all state before transferring tokens.
+        session.spent_in_epoch = new_spent;
         session.epoch_start_ms = epoch_start;
         session.tx_count = session.tx_count.saturating_add(1);
         Self::save_session(&env, &session);
 
         esc.settled = true;
-        env.storage()
-            .persistent()
-            .set(&DataKey::Escalation(request_id.clone()), &esc);
-        env.storage()
-            .persistent()
-            .set(&DataKey::ProcessedReq(request_id.clone()), &true);
+        env.storage().persistent().set(&esc_key, &esc);
+        Self::bump_persistent(&env, &esc_key);
+        Self::mark_request_processed(&env, &request_id);
 
         let mut stats = Self::load_stats(&env);
         stats.total_approved_txs = stats.total_approved_txs.saturating_add(1);
         stats.total_escalations_approved = stats.total_escalations_approved.saturating_add(1);
         stats.total_volume_settled = stats.total_volume_settled.saturating_add(esc.amount);
         Self::save_stats(&env, &stats);
+        Self::bump_instance(&env);
 
-        let remaining_daily = session.daily_cap.saturating_sub(session.spent_in_epoch);
+        token_client.transfer(&contract_addr, &esc.merchant, &esc.amount);
+
+        let remaining_daily = session.daily_cap - new_spent;
 
         EscalationApproved {
             agent: esc.agent.clone(),

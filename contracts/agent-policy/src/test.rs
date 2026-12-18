@@ -295,3 +295,204 @@ fn test_replay_protection_and_escalation_flow() {
     let exp_res = client.try_approve_escalation(&exp_id);
     assert_eq!(exp_res, Err(Ok(FirewallError::EscalationExpired)));
 }
+
+
+#[test]
+fn test_reinitialization_rejected() {
+    let (_env, client, owner, _agent, _merchant_ok, _rogue, token) = setup_env();
+    let res = client.try_initialize(&owner, &token.address);
+    assert_eq!(res, Err(Ok(FirewallError::AlreadyInitialized)));
+}
+
+#[test]
+#[should_panic]
+fn test_unauthorized_withdraw_panics() {
+    let env = Env::default();
+    env.ledger().set_timestamp(1_766_000_000);
+    let admin = Address::generate(&env);
+    let owner = Address::generate(&env);
+    let attacker = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(admin.clone());
+    let token_admin = token::StellarAssetClient::new(&env, &sac.address());
+
+    let contract_id = env.register(AgentPolicySmartAccount, ());
+    let client = AgentPolicySmartAccountClient::new(&env, &contract_id);
+
+    // Initialize and fund with mocked auths, then clear auths to test unauthorized withdrawal.
+    env.mock_all_auths();
+    token_admin.mint(&owner, &50_0000000);
+    client.initialize(&owner, &sac.address());
+    client.deposit(&owner, &50_0000000);
+
+    env.mock_auths(&[]);
+    client.withdraw(&attacker, &10_0000000);
+}
+
+#[test]
+fn test_zero_and_negative_amounts_rejected() {
+    let (env, client, owner, agent, merchant_ok, _rogue, _token) = setup_env();
+
+    assert_eq!(client.try_deposit(&owner, &0), Err(Ok(FirewallError::InvalidAmount)));
+    assert_eq!(client.try_deposit(&owner, &-1), Err(Ok(FirewallError::InvalidAmount)));
+    assert_eq!(client.try_withdraw(&owner, &0), Err(Ok(FirewallError::InvalidAmount)));
+    assert_eq!(client.try_withdraw(&owner, &-500), Err(Ok(FirewallError::InvalidAmount)));
+
+    assert_eq!(
+        client.try_execute_agent_payment(&agent, &merchant_ok, &0, &req_id(&env, 101), &symbol_short!("x402")),
+        Err(Ok(FirewallError::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_execute_agent_payment(&agent, &merchant_ok, &-100, &req_id(&env, 102), &symbol_short!("x402")),
+        Err(Ok(FirewallError::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_request_escalation(&agent, &merchant_ok, &0, &req_id(&env, 103), &symbol_short!("x402"), &60_000),
+        Err(Ok(FirewallError::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_request_escalation(&agent, &merchant_ok, &-1, &req_id(&env, 104), &symbol_short!("x402"), &60_000),
+        Err(Ok(FirewallError::InvalidAmount))
+    );
+}
+
+#[test]
+fn test_escalation_overwrite_and_replay_prevented() {
+    let (env, client, _owner, agent, merchant_ok, _rogue, _token) = setup_env();
+
+    let esc_id = req_id(&env, 110);
+    client.request_escalation(&agent, &merchant_ok, &15_0000000, &esc_id, &symbol_short!("x402"), &60_000);
+
+    // Front-running / overwriting an existing pending escalation with the same request_id must fail.
+    let overwrite_pending = client.try_request_escalation(
+        &agent,
+        &merchant_ok,
+        &20_0000000,
+        &esc_id,
+        &symbol_short!("x402"),
+        &60_000,
+    );
+    assert_eq!(overwrite_pending, Err(Ok(FirewallError::DuplicateRequest)));
+
+    // Owner approves the original escalation.
+    client.approve_escalation(&esc_id);
+
+    // Second approval must fail.
+    assert_eq!(
+        client.try_approve_escalation(&esc_id),
+        Err(Ok(FirewallError::EscalationAlreadySettled))
+    );
+
+    // Re-creating an escalation with an already-settled request_id must fail.
+    let replay_esc = client.try_request_escalation(
+        &agent,
+        &merchant_ok,
+        &15_0000000,
+        &esc_id,
+        &symbol_short!("x402"),
+        &60_000,
+    );
+    assert_eq!(replay_esc, Err(Ok(FirewallError::DuplicateRequest)));
+}
+
+#[test]
+fn test_approve_escalation_enforces_freeze_allowlist_and_expiry() {
+    let (env, client, _owner, agent, merchant_ok, _rogue, _token) = setup_env();
+
+    // Case 1: Agent frozen after escalation was created -> approval must fail.
+    let id1 = req_id(&env, 120);
+    client.request_escalation(&agent, &merchant_ok, &12_0000000, &id1, &symbol_short!("x402"), &60_000);
+    client.freeze_agent(&agent, &symbol_short!("compromis"));
+    assert_eq!(client.try_approve_escalation(&id1), Err(Ok(FirewallError::AgentFrozen)));
+    client.unfreeze_agent(&agent);
+
+    // Case 2: Merchant removed from allowlist after escalation was created -> approval must fail.
+    client.update_allowlist(&agent, &merchant_ok, &false);
+    assert_eq!(
+        client.try_approve_escalation(&id1),
+        Err(Ok(FirewallError::MerchantNotAllowlisted))
+    );
+    client.update_allowlist(&agent, &merchant_ok, &true);
+
+    // Case 3: Global freeze blocks escalation approval.
+    client.set_global_freeze(&true);
+    assert_eq!(client.try_approve_escalation(&id1), Err(Ok(FirewallError::GlobalFrozen)));
+    client.set_global_freeze(&false);
+
+    // Case 4: Session expired before escalation approval -> approval must fail.
+    let id2 = req_id(&env, 121);
+    // Session expires at +3600s; create escalation with 2h TTL, then advance past session expiry.
+    client.request_escalation(&agent, &merchant_ok, &12_0000000, &id2, &symbol_short!("x402"), &7_200_000);
+    env.ledger().set_timestamp(1_766_000_000 + 4_000);
+    assert_eq!(client.try_approve_escalation(&id2), Err(Ok(FirewallError::SessionExpired)));
+}
+
+#[test]
+fn test_i128_max_daily_cap_overflow_rejected() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_766_000_000);
+
+    let admin = Address::generate(&env);
+    let owner = Address::generate(&env);
+    let agent = Address::generate(&env);
+    let merchant = Address::generate(&env);
+
+    let sac = env.register_stellar_asset_contract_v2(admin.clone());
+    let token_admin = token::StellarAssetClient::new(&env, &sac.address());
+    token_admin.mint(&owner, &1_000_000);
+
+    let contract_id = env.register(AgentPolicySmartAccount, ());
+    let client = AgentPolicySmartAccountClient::new(&env, &contract_id);
+    client.initialize(&owner, &sac.address());
+    client.deposit(&owner, &1_000_000);
+
+    let mut allowlist = Vec::new(&env);
+    allowlist.push_back(merchant.clone());
+    client.create_session(&agent, &i128::MAX, &i128::MAX, &3_600_000, &allowlist, &symbol_short!("ovf"));
+
+    // First small spend succeeds (spent_in_epoch = 100).
+    client.execute_agent_payment(&agent, &merchant, &100, &req_id(&env, 130), &symbol_short!("x402"));
+
+    // Attempting i128::MAX would overflow spent + amount; must fail with DailyCapExceeded (not saturate!).
+    let res = client.try_execute_agent_payment(&agent, &merchant, &i128::MAX, &req_id(&env, 131), &symbol_short!("x402"));
+    assert_eq!(res, Err(Ok(FirewallError::DailyCapExceeded)));
+}
+
+#[test]
+fn test_invalid_policy_and_self_transfer_rejected() {
+    let (env, client, owner, agent, merchant_ok, _rogue, token) = setup_env();
+    let contract_addr = client.address.clone();
+
+    let mut list = Vec::new(&env);
+    list.push_back(merchant_ok.clone());
+    list.push_back(merchant_ok.clone()); // duplicate should be deduplicated
+
+    let s = client.create_session(&agent, &5_0000000, &20_0000000, &3_600_000, &list, &symbol_short!("dedup"));
+    assert_eq!(s.allowlist.len(), 1);
+
+    // per_tx_cap > daily_cap rejected
+    assert_eq!(
+        client.try_create_session(&agent, &30_0000000, &20_0000000, &3_600_000, &list, &symbol_short!("bad")),
+        Err(Ok(FirewallError::InvalidPolicy))
+    );
+    // ttl_ms == 0 rejected
+    assert_eq!(
+        client.try_create_session(&agent, &5_0000000, &20_0000000, &0, &list, &symbol_short!("bad")),
+        Err(Ok(FirewallError::InvalidPolicy))
+    );
+    // Self-address in allowlist or withdraw rejected
+    assert_eq!(
+        client.try_update_allowlist(&agent, &contract_addr, &true),
+        Err(Ok(FirewallError::InvalidPolicy))
+    );
+    assert_eq!(
+        client.try_withdraw(&contract_addr, &1_0000000),
+        Err(Ok(FirewallError::InvalidPolicy))
+    );
+    // Valid owner withdraw works and updates balance
+    let owner_before = token.balance(&owner);
+    let bal_before = client.vault_balance();
+    let bal_after = client.withdraw(&owner, &10_0000000);
+    assert_eq!(bal_after, bal_before - 10_0000000);
+    assert_eq!(token.balance(&owner), owner_before + 10_0000000);
+}

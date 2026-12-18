@@ -2,6 +2,15 @@ use soroban_sdk::{contracterror, contracttype, Address, BytesN, Symbol, Vec};
 
 pub const ROLLING_EPOCH_MS: u64 = 86_400_000; // 24 hours in milliseconds
 pub const DEFAULT_ESCALATION_TTL_MS: u64 = 60_000; // 60 seconds in milliseconds
+pub const MAX_ESCALATION_TTL_MS: u64 = ROLLING_EPOCH_MS;
+pub const MAX_ALLOWLIST_SIZE: u32 = 64;
+pub const MAX_AGENTS: u32 = 100;
+
+// Soroban TTL parameters (~5s per ledger: 17,280 ≈ 1 day, 518,400 ≈ 30 days)
+pub const INSTANCE_LIFETIME_THRESHOLD: u32 = 17_280;
+pub const INSTANCE_BUMP_AMOUNT: u32 = 518_400;
+pub const PERSISTENT_LIFETIME_THRESHOLD: u32 = 17_280;
+pub const PERSISTENT_BUMP_AMOUNT: u32 = 518_400;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]

@@ -43,7 +43,7 @@ Next.js Spend Observatory & Interactive Judge Sandbox
 
 ---
 
-## Live Spend Observatory ## Verified Stellar Testnet Deployment Interactive Judge Sandbox
+## Live Spend Observatory & Interactive Judge Sandbox
 
 - **Live App (Vercel):** https://sentinel402.vercel.app
 - **GitHub Repository:** https://github.com/RicheySon/sentinel402
@@ -75,7 +75,7 @@ Next.js Spend Observatory & Interactive Judge Sandbox
 
 ## How to Run (One-Command Judge Verification)
 
-### 1. Run Soroban Smart Contract Tests (7 tests)
+### 1. Run Soroban Smart Contract Tests (14 tests)
 ```bash
 npm run test:contracts
 ```

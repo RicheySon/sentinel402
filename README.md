@@ -43,6 +43,11 @@ Next.js Spend Observatory & Interactive Judge Sandbox
 
 ---
 
+## Live Spend Observatory ## Verified Stellar Testnet Deployment Interactive Judge Sandbox
+
+- **Live App (Vercel):** https://sentinel402-richey-s-projects.vercel.app
+- **GitHub Repository:** https://github.com/RicheySon/sentinel402
+
 ## Verified Stellar Testnet Deployment (Protocol 30 "Bell")
 
 - **Network:** Stellar Testnet (`Test SDF Network ; September 2015`)

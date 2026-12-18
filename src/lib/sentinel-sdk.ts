@@ -438,9 +438,15 @@ export async function fetchRecentEvents(
   limit = 40
 ): Promise<ObservatoryEvent[]> {
   const server = getRpcServer();
-  const latest = await server.getLatestLedger();
-  // Query last ~17,000 ledgers (~24h on Stellar Testnet; RPC retains 24h-7d)
-  const startLedger = Math.max(1, latest.sequence - 15000);
+  const [latest, health] = await Promise.all([
+    server.getLatestLedger(),
+    server.getHealth().catch(() => null),
+  ]);
+  const oldestAllowed =
+    health && "oldestLedger" in health && typeof health.oldestLedger === "number"
+      ? health.oldestLedger
+      : Math.max(1, latest.sequence - 5000);
+  const startLedger = Math.max(oldestAllowed, latest.sequence - 10000);
 
   const res = await server.getEvents({
     startLedger,

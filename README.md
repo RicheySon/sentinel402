@@ -105,3 +105,11 @@ npm run dev
 - Deployed on **Stellar Testnet** using the native XLM Stellar Asset Contract (`CDLZFC3S...`) so any judge can inspect balances and events immediately via Friendbot and Stellar Expert. The contract is asset-agnostic and accepts any SAC token address (e.g., USDC SAC) at `initialize`.
 - In `soroban-sdk 30.0.0`, `env.ledger().timestamp()` returns ledger close time in seconds; Sentinel402 normalizes all session TTLs, rolling 24h windows, and escalation expiries into millisecond units (`u64`, `timestamp * 1000`) for direct parity with x402/MPP client millisecond timestamps and Protocol 30 RPC close-time telemetry.
 - All code in this repository was written fresh during the **Dec 14–29, 2026** Stellar Hacks: Full Orbit window.
+
+---
+
+## Contributors
+
+- **Godrich Armah (Royale Alaka)** — [@RicheySon](https://github.com/RicheySon)
+- **dcablorh** — [@dcablorh](https://github.com/dcablorh)
+- **Richmond Andoh** — [@Richmond-Andoh](https://github.com/Richmond-Andoh)

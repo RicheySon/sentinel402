@@ -1,0 +1,32 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "horizonUrl": "https://horizon-testnet.stellar.org",
+  "explorerBaseUrl": "https://stellar.expert/explorer/testnet",
+  "contractId": "CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR",
+  "wasmHash": "4e4b450a23fb90776cbdc70f704e622e260ad0e64f4db910eea64c4c61cbd376",
+  "tokenSacId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "tokenSymbol": "XLM",
+  "tokenDecimals": 7,
+  "accounts": {
+    "owner": "GCU7WQSQTCCLUPQKJQFEKZBCVRGB5DASGJOT7SEEBZQ2DGKFMG25RYES",
+    "agent": "GCRMG3JD5E2BGMPD6CUVZ63B7IUU26GFMCXHE7YTZSQBN6CXK4NUWNA7",
+    "allowlistedMerchant": "GCDWDH4XVDT7NCVJ2HQ6EAJ6QQVDWIINDY2DB3ATRZB2R55XKHRAA2T3",
+    "rogueMerchant": "GDLESIIE6VTHEORHCUXERMWRKCJ5VM54DGWUPQNUHVIGFF6ML6CJ23RP"
+  },
+  "verifiedTxHashes": {
+    "uploadWasm": "7f1890b393b4a84827b7fe3e832ee69eb0c620f870cc29a32b616fb9e818b6ea",
+    "deployContract": "c8f958468dbf95bc6ae4cd8d76270796fbbd90cfc6116a58a3323eaf1c1ca67",
+    "initializeVault": "322e7616b99cc616c7cf7fb41762ba369af2c99a642d1bc621cb9b08db990450",
+    "deposit500Xlm": "0ddc6fd032e67c5c0cff34edd7a80c5fb0051381213818a7318769482e045a9f",
+    "createSession": "1f56f6f51c0d864c61c404ab214f19d36e6c28d717005e837e9d010107448ecb",
+    "flow1AllowedX402Spend": "d5e4440bf953679705a935e0d28739446578de9622890dfb8c1ac98f3641cd93",
+    "flow2aBlockedRogueMerchant": "cf337702d321fae554dc77129ebd82e5f2e89166f99ef6591ed6c014d5e40daa",
+    "flow2bBlockedOverCap": "2665d12eb2c1d9cf843aef681859f0dc4b908837573766f60f6e328e203d1f3d",
+    "flow3aKillSwitchFreeze": "3b1386dd3e2960995ca9419ecd06e41f2626b2c8fcc2a6dc296b618b7894a9db",
+    "flow3bBlockedWhileFrozen": "086a439c4a4b434059f16cab34d67e3ff11c955a196d7d60a164f47688cc1c70",
+    "flow3cOwnerUnfreeze": "2a68b6696793bb8c41924f515fd5fa17477ac64792753fa6640b5aa07ae74a83"
+  },
+  "deployedAt": "2026-12-18T03:32:00Z"
+}

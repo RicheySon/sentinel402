@@ -1,0 +1,31 @@
+{
+  "name": "sentinel402",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sentinel402 — On-Chain Spend Firewall & Streaming Budget Controller for x402 & MPP AI Agents on Stellar Protocol 30",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "demo:testnet": "tsx scripts/demo-testnet.ts",
+    "test:middleware": "tsx --test scripts/middleware.test.ts",
+    "test:contracts": "cd contracts && cargo test",
+    "build:contracts": "cd contracts && stellar contract build"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "lucide-react": "^0.511.0",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.8",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.8",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

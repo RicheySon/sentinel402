@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+.local-keys/
+contracts/target/
+contracts/agent-policy/test_snapshots/
+*.log
+.DS_Store
+.vercel/

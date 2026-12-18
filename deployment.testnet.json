@@ -4,8 +4,9 @@
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "horizonUrl": "https://horizon-testnet.stellar.org",
   "explorerBaseUrl": "https://stellar.expert/explorer/testnet",
-  "contractId": "CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR",
-  "wasmHash": "4e4b450a23fb90776cbdc70f704e622e260ad0e64f4db910eea64c4c61cbd376",
+  "contractId": "CCJVYNNIKKYNL2XFDITATFALFQCHQVDKLAYPO4NFBA4IFOL43OWJCO3X",
+  "wasmHash": "7a9154a335d4a8e2d042f87b5974aea2b46784a1e1969d2910b5d96377f6c763",
+  "wasmFile": "contracts/wasm/sentinel402_agent_policy.wasm",
   "tokenSacId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "tokenSymbol": "XLM",
   "tokenDecimals": 7,
@@ -16,17 +17,22 @@
     "rogueMerchant": "GDLESIIE6VTHEORHCUXERMWRKCJ5VM54DGWUPQNUHVIGFF6ML6CJ23RP"
   },
   "verifiedTxHashes": {
-    "uploadWasm": "7f1890b393b4a84827b7fe3e832ee69eb0c620f870cc29a32b616fb9e818b6ea",
-    "deployContract": "c8f958468dbf95bc6ae4cd8d76270796fbbd90cfc6116a58a3323eaf1c1ca67",
-    "initializeVault": "322e7616b99cc616c7cf7fb41762ba369af2c99a642d1bc621cb9b08db990450",
-    "deposit500Xlm": "0ddc6fd032e67c5c0cff34edd7a80c5fb0051381213818a7318769482e045a9f",
-    "createSession": "1f56f6f51c0d864c61c404ab214f19d36e6c28d717005e837e9d010107448ecb",
-    "flow1AllowedX402Spend": "d5e4440bf953679705a935e0d28739446578de9622890dfb8c1ac98f3641cd93",
-    "flow2aBlockedRogueMerchant": "cf337702d321fae554dc77129ebd82e5f2e89166f99ef6591ed6c014d5e40daa",
-    "flow2bBlockedOverCap": "2665d12eb2c1d9cf843aef681859f0dc4b908837573766f60f6e328e203d1f3d",
-    "flow3aKillSwitchFreeze": "3b1386dd3e2960995ca9419ecd06e41f2626b2c8fcc2a6dc296b618b7894a9db",
-    "flow3bBlockedWhileFrozen": "086a439c4a4b434059f16cab34d67e3ff11c955a196d7d60a164f47688cc1c70",
-    "flow3cOwnerUnfreeze": "2a68b6696793bb8c41924f515fd5fa17477ac64792753fa6640b5aa07ae74a83"
+    "deployContract": "2bace8feb5cf41fe3f670ab87bfbb0c3f93f55104dcd4a02226bffd744be3db4",
+    "initializeVault": "6ea691add9eb7e0ceba079a37e2db6401ded58cbf64f9adb6905a7b9a26b3638",
+    "deposit500Xlm": "8f9a70f4a7825447bc5701e474fc96a1554529a6ad700203076d970a91909d91",
+    "createSession": "71360a6eecfdbed2227dc3dacf092e95c243836cb444586a5f11284e403e6e70",
+    "flow1AllowedX402Spend": "077aa300717fdeb97830def9b0fa953e7d598215927910d8b403624bf60589a2",
+    "flow2aBlockedUnlistedMerchant": "eeae11f79a004d84fb826c9b4b4f7cc29333c58c674bab16bce6325b766f6d56",
+    "flow2bBlockedOverCap": "96258095dfa6b0433665ecf282278d027878a1ea8f171510744d5184d0614253",
+    "escalationRequested": "45410860a8edda763f61c96da2abd856f0214b8738048e4d5b00865e7c1af1ba",
+    "escalationApproved": "ce8b1470be52269a77893c1eb0acd72655a87b391b2476193ba147bdb1136e0e",
+    "flow3aKillSwitchFreeze": "313ac2722fcf510e215c67eac4899dc2179142b5f39368abd79e68436ee1fca5",
+    "flow3bBlockedWhileFrozen": "a53e9bbde53f97258ce2c11d6dc483400463e0f2c259b1e4d4a06db383e55708",
+    "flow3cOwnerUnfreeze": "93cfbb8013390788e112b4260c1b69e0f5aecf4b83609f59e73d192bd9162a77"
   },
-  "deployedAt": "2026-12-18T03:32:00Z"
+  "previousContractIds": [
+    "CD5JJXK6OD767DXTKY246IGAOMRSOOI2UG2HT3QR3VUYIAIEWRTBTXID",
+    "CCRQ3OWTH5KTVMXTP55O6SAU6CXNSJBUCAHFCRPOZYIMRXKGQXSTCFQR"
+  ],
+  "deployedAt": "2026-12-18T07:35:00Z"
 }

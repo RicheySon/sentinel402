@@ -2,7 +2,7 @@
 name = "sentinel402-agent-policy"
 version = "0.1.0"
 edition = "2021"
-description = "Sentinel402: On-Chain Spend Firewall & Streaming Budget Controller for x402 & MPP AI Agents on Stellar Protocol 30"
+description = "Sentinel402: Soroban spending policy vault for AI agents paying HTTP 402 (x402) APIs on Stellar"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

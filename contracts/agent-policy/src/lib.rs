@@ -228,7 +228,7 @@ impl AgentPolicySmartAccount {
         Ok(token_client.balance(&contract_addr))
     }
 
-    /// Delegate a scoped AI agent session key with hard on-chain spend caps, allowlist, and ms TTL.
+    /// Register a scoped AI agent session key with hard on-chain spend caps, allowlist, and ms TTL.
     pub fn create_session(
         env: Env,
         agent: Address,
@@ -416,7 +416,7 @@ impl AgentPolicySmartAccount {
         Ok(config)
     }
 
-    /// Read-only policy dry-run for pre-sign x402/MPP middleware screening.
+    /// Read-only policy dry-run for client-side pre-payment policy screening.
     pub fn check_policy(
         env: Env,
         agent: Address,

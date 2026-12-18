@@ -124,7 +124,7 @@ fn test_unallowlisted_merchant_blocked_and_allowlist_update() {
         &rogue,
         &1_0000000,
         &req_id(&env, 4),
-        &symbol_short!("mpp"),
+        &symbol_short!("x402"),
     );
     assert_eq!(res, Err(Ok(FirewallError::MerchantNotAllowlisted)));
 
@@ -133,7 +133,7 @@ fn test_unallowlisted_merchant_blocked_and_allowlist_update() {
         &rogue,
         &1_0000000,
         &req_id(&env, 5),
-        &symbol_short!("mpp"),
+        &symbol_short!("x402"),
     );
     assert_eq!(
         outcome,
@@ -148,7 +148,7 @@ fn test_unallowlisted_merchant_blocked_and_allowlist_update() {
         &rogue,
         &1_0000000,
         &req_id(&env, 6),
-        &symbol_short!("mpp"),
+        &symbol_short!("x402"),
     );
     assert_eq!(receipt.amount, 1_0000000);
     assert_eq!(token.balance(&rogue), 1_0000000);
@@ -239,19 +239,19 @@ fn test_daily_cap_and_24h_rollover() {
         &20_0000000,
         &172_800_000, // 48 hours in ms
         &allowlist,
-        &symbol_short!("stream"),
+        &symbol_short!("x402"),
     );
 
-    client.execute_agent_payment(&agent, &merchant_ok, &10_0000000, &req_id(&env, 20), &symbol_short!("mpp"));
-    client.execute_agent_payment(&agent, &merchant_ok, &10_0000000, &req_id(&env, 21), &symbol_short!("mpp"));
+    client.execute_agent_payment(&agent, &merchant_ok, &10_0000000, &req_id(&env, 20), &symbol_short!("x402"));
+    client.execute_agent_payment(&agent, &merchant_ok, &10_0000000, &req_id(&env, 21), &symbol_short!("x402"));
 
     // 3rd spend exceeds 20-unit daily cap
-    let over = client.try_execute_agent_payment(&agent, &merchant_ok, &1_0000000, &req_id(&env, 22), &symbol_short!("mpp"));
+    let over = client.try_execute_agent_payment(&agent, &merchant_ok, &1_0000000, &req_id(&env, 22), &symbol_short!("x402"));
     assert_eq!(over, Err(Ok(FirewallError::DailyCapExceeded)));
 
     // Advance ledger by 86,400 seconds (24 hours) -> rolling window resets
     env.ledger().set_timestamp(1_766_000_000 + 86_400);
-    let receipt = client.execute_agent_payment(&agent, &merchant_ok, &8_0000000, &req_id(&env, 23), &symbol_short!("mpp"));
+    let receipt = client.execute_agent_payment(&agent, &merchant_ok, &8_0000000, &req_id(&env, 23), &symbol_short!("x402"));
     assert_eq!(receipt.remaining_daily_cap, 12_0000000);
     assert_eq!(token.balance(&merchant_ok), 28_0000000);
 }

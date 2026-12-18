@@ -37,7 +37,7 @@ This is not a custom account contract. There is no `__check_auth`, and Protocol 
 1. The agent requests a resource. The merchant answers `402 Payment Required` with `X-Payment-*` headers naming the merchant address, amount in stroops, asset and a request id.
 2. The client middleware (`createSentinelFetch` in `src/lib/sentinel-sdk.ts`) simulates `check_policy` without submitting a transaction.
 3. It submits `guarded_spend`. If every rule passes, the contract transfers the amount to the merchant and emits `spend_approved`. If a rule fails, no tokens move, and the contract emits `spend_blocked` with a reason code. The blocked attempt is still recorded on-chain as a successful transaction.
-4. On approval, the client retries the request with `X-Payment-Receipt: <tx hash>`. The demo merchant looks up the transaction on Soroban RPC and accepts it only if it contains a `spend_approved` event from the policy contract for the expected merchant, amount and request id.
+4. On approval, the client retries the request with `X-Payment-Receipt: <tx hash>`. The demo merchant looks up the transaction on Soroban RPC and accepts it only if it contains a `spend_approved` event from the policy contract for the expected merchant and amount. If the retry also sends `X-Payment-Request-Id`, that id must match the event too; the merchant is stateless, so it cannot require this header or remember which ids it issued.
 
 The headers are a small custom format modelled on the x402 pattern. No x402 or MPP SDK is used.
 

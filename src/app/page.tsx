@@ -211,7 +211,7 @@ export default function HomePage() {
                 style={{ background: "rgba(247, 59, 32, 0.08)" }}
               />
 
-              <div className="card-lift relative p-6">
+              <div className="card-lift relative p-6 pb-36">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="eyebrow text-ink/45">Agent session</p>
@@ -252,7 +252,7 @@ export default function HomePage() {
               </div>
 
               <div
-                className="card-lift absolute -bottom-12 -left-6 w-[240px] p-4 md:-left-16"
+                className="card-lift absolute -bottom-12 -left-4 w-[240px] p-4 md:-left-10"
                 style={{ animation: "drift 9s ease-in-out infinite" }}
               >
                 <div className="flex items-center justify-between">

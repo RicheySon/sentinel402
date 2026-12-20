@@ -108,7 +108,7 @@ button {
 
   /* Editorial type scale — weight stays at 400/500, size carries hierarchy */
   .display-xl {
-    font-size: clamp(54px, 9.4vw, 132px);
+    font-size: clamp(52px, 8.2vw, 112px);
     line-height: 0.92;
     letter-spacing: 0.01em;
     font-weight: 500;

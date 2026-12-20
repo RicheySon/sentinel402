@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           error:
-            "Server-side Testnet sandbox signers are not configured. Set SENTINEL_OWNER_SECRET and SENTINEL_AGENT_SECRET.",
+            "Sandbox is read-only — no server signer keys are configured. Set SENTINEL_OWNER_SECRET and SENTINEL_AGENT_SECRET to enable writes.",
         },
         { status: 503 }
       );
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         flow,
-        summary: "Owner triggered instant on-chain kill-switch (agent session FROZEN).",
+        summary: "Kill-switch pulled — the agent session is frozen on-chain.",
         txHash: res.txHash,
         ledger: res.ledger,
         explorerUrl: res.explorerUrl,
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         flow,
-        summary: "Owner unfroze the agent session on-chain (agent spending restored).",
+        summary: "Session restored — the agent can spend under policy again.",
         txHash: res.txHash,
         ledger: res.ledger,
         explorerUrl: res.explorerUrl,
@@ -120,11 +120,11 @@ export async function POST(req: NextRequest) {
       finalApiStatus: receiptCheck.valid ? 200 : 402,
       summary:
         settlement.outcome === "APPROVED"
-          ? `Settled on Stellar Testnet (${Number(amountStroops) / 1e7} XLM); receipt ${receiptCheck.valid ? "verified" : "NOT verified"} against the spend_approved event.`
-          : `Blocked on-chain, 0 XLM moved: ${settlement.reasonLabel}.`,
+          ? `Approved — ${Number(amountStroops) / 1e7} XLM settled on Stellar Testnet. Receipt ${receiptCheck.valid ? "verified" : "not verified"} against the spend_approved event.`
+          : `Blocked on-chain — 0 XLM moved. ${settlement.reasonLabel}.`,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Sandbox execution failed";
+    const message = err instanceof Error ? err.message : "The sandbox flow could not complete.";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

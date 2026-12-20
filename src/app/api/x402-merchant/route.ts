@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
       resource: "/api/x402-merchant?mode=" + mode,
     });
     return NextResponse.json(
-      { error: "Payment receipt rejected", reason: check.reason },
+      { error: "Receipt rejected", reason: check.reason },
       { status: 402, headers }
     );
   }
@@ -51,11 +51,11 @@ export async function GET(req: NextRequest) {
     merchant,
     amountStroops,
     resource: "/api/x402-merchant?mode=" + mode,
-    description: "Sentinel402 Testnet demo merchant challenge (" + amountXlm + " XLM)",
+    description: "Sentinel402 demo merchant — " + amountXlm + " XLM requested",
   });
   return NextResponse.json(
     {
-      error: "Payment Required",
+      error: "Payment required",
       protocol: "x402",
       merchant,
       amountXlm,

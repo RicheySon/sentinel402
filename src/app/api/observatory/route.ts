@@ -17,7 +17,7 @@ export async function GET() {
       sandboxEnabled: Boolean(process.env.SENTINEL_AGENT_SECRET && process.env.SENTINEL_OWNER_SECRET),
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to fetch observatory state";
+    const message = err instanceof Error ? err.message : "Could not read the observatory state";
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

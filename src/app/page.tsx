@@ -1,5 +1,5 @@
 import VaultBackdrop from "@/components/VaultBackdrop";
-import Image from "next/image";
+import PaymentDemo from "@/components/PaymentDemo";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -163,7 +163,7 @@ export default function HomePage() {
             <div className="animate-rise">
               <div className="pill border border-sand bg-white/70 text-ink/70">
                 <span className="h-1.5 w-1.5 rounded-full bg-signal" />
-                On-chain spending policy for x402 agents
+                AI payments on Stellar Testnet
               </div>
 
               <h1 className="display-xl mt-8 text-ink">
@@ -175,8 +175,7 @@ export default function HomePage() {
               </h1>
 
               <p className="subheading mt-8 max-w-[540px] text-ink/75">
-                Geton is a Soroban vault that limits what an AI agent can spend on HTTP 402
-                payments. Caps, allowlists and a kill-switch, checked before a single stroop moves.
+                Choose which APIs your AI agent can pay and how much it can spend. Geton checks every payment against your rules before money leaves the vault.
               </p>
 
               <div className="mt-10 flex flex-wrap items-center gap-4">
@@ -195,14 +194,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <figure className="vault-art">
-              <Image src="/geton-vault.webp" width={1000} height={1000} priority sizes="(min-width: 1024px) 42vw, 94vw" alt="Geton's glass vault mark with a polished metal core and vermilion crossbar" />
-              <figcaption className="policy-glass">
-                <span className="eyebrow">Example spending policy</span>
-                <strong>10 XLM per payment</strong>
-                <span>100 XLM daily budget · 1 approved merchant</span>
-              </figcaption>
-            </figure>
+            <PaymentDemo />
           </div>
 
           {/* Stats strip */}

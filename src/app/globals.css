@@ -382,3 +382,22 @@ button {
   .ledger-loading::before{animation:spin .85s linear infinite}
   :is(.btn-primary,.btn-outline,.action-tile):active:not(:disabled){transform:translateY(1px) scale(.985)}
 }
+
+.vault-stage { position:relative; overflow:hidden }
+.payment-flight { position:absolute; top:48%; left:82%; transform:translate(-50%,-50%); padding:.45em .8em; border:1px solid #fff9; border-radius:99px; color:white; background:#214939; font:600 clamp(.8rem,2vw,1.05rem)/1.2 system-ui; box-shadow:0 3px 10px #26120233 }
+.payment-flight[data-blocked=true] {left:53%;background:#762911}
+.demo-panel {position:relative;z-index:1;padding:1.2rem clamp(1.2rem,3vw,2rem);background:#fff8f1;color:#360802}
+.demo-panel .small-copy {color:#73574a}
+.demo-panel .small-copy span {margin:0 .3em}
+.demo-outcome {min-height:5.8rem;padding-top:.65rem}
+.demo-outcome strong {font-size:clamp(1.4rem,2vw,1.9rem);letter-spacing:-.05em;line-height:1.15}
+.demo-outcome p {font-size:.9rem;margin-top:.25rem}
+.demo-options {display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
+.demo-options button {display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.5rem .95rem;border:1px solid #bca89a;border-radius:99px;font-size:.9rem}
+.demo-options button[aria-pressed=true] {background:#39261f;color:white;border-color:#39261f}
+@media(prefers-reduced-motion:no-preference) {
+ .payment-flight {animation:payment-cross 1.3s cubic-bezier(.24,.66,.34,1) both}
+ .payment-flight[data-blocked=true] {animation-name:payment-stop}
+ @keyframes payment-cross {0%{left:8%;opacity:0}20%{opacity:1}55%{left:50%;transform:translate(-50%,-65%) scale(.78)}100%{left:82%}}
+ @keyframes payment-stop {0%{left:8%;opacity:0}20%{opacity:1}78%{left:56%}100%{left:53%}}
+}

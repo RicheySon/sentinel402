@@ -375,7 +375,7 @@ export default function ObservatoryDashboard() {
           </div>
 
           <dialog ref={confirmDialog} className="vault-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
-            <span className="dialog-symbol"><Lock size={22} aria-hidden="true" /></span>
+            <span className="dialog-symbol">{requestedAction === "freeze" ? <Lock size={22}/> : <Unlock size={22}/>}</span>
             <h3 id="confirm-title" className="heading-sm mt-5">{requestedAction === "freeze" ? "Freeze agent spending?" : "Restore agent spending?"}</h3>
             <p id="confirm-detail" className="body-copy mt-3">{requestedAction === "freeze"
               ? "Once confirmed on Stellar Testnet, the vault will block this agent’s payments until spending is restored."
@@ -390,7 +390,7 @@ export default function ObservatoryDashboard() {
           </dialog>
           {/* Live trace */}
           <div role="status" aria-live="polite">
-            {runningFlow && !trace && <p className="tx-state"><RefreshCw size={18} className="animate-spin" />Processing testnet request…</p>}
+            {runningFlow && !trace && <p className="tx-state"><RefreshCw size={18} className="animate-spin" />Waiting for the Testnet result…</p>}
             {trace && <p className="tx-state" data-state={!trace.ok ? "error" : trace.settlement?.outcome === "BLOCKED" ? "blocked" : "confirmed"}>
               {!trace.ok ? <AlertTriangle size={18}/> : trace.settlement?.outcome === "BLOCKED" ? <ShieldAlert size={18}/> : <CheckCircle2 size={18}/>}
               {!trace.ok ? "Request failed" : trace.settlement?.outcome === "BLOCKED" ? "Payment blocked by policy" : "Transaction confirmed"}

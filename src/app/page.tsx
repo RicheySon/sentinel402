@@ -1,3 +1,4 @@
+import PolicyLab from "@/components/PolicyLab";
 import VaultBackdrop from "@/components/VaultBackdrop";
 import PaymentDemo from "@/components/PaymentDemo";
 import Link from "next/link";
@@ -272,12 +273,11 @@ export default function HomePage() {
 
             <ol className="space-y-4">
               {steps.map((step) => (
-                <li key={step.n} className="card-soft flex gap-6 p-6 md:p-8">
+                <li key={step.n}><details className="flow-step" name="payment-chapter" open={step.n === "01"}><summary className="flow-summary">
                   <span className="heading numeral w-[64px] shrink-0 text-signal">{step.n}</span>
-                  <div>
-                    <h3 className="heading-sm text-ink">{step.title}</h3>
+                  <span className="heading-sm text-ink">{step.title}</span></summary>
                     <p className="body-copy mt-3 text-ink/65">{step.copy}</p>
-                  </div>
+                  </details>
                 </li>
               ))}
             </ol>
@@ -312,6 +312,8 @@ export default function HomePage() {
                 </a>
               </div>
 
+              <div><PolicyLab />
+              <details className="mt-4"><summary className="flow-summary">View all policy codes</summary>
               <div className="overflow-hidden rounded-2xl bg-white p-2" style={{ boxShadow: "var(--shadow-lift)" }}>
                 <ul>
                   {reasonCodes.map((row, i) => (
@@ -334,7 +336,7 @@ export default function HomePage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </div></details></div>
             </div>
           </div>
         </div>

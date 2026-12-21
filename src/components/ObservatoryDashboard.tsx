@@ -94,7 +94,7 @@ const flows = [
 export default function ObservatoryDashboard() {
   const [vault, setVault] = useState<VaultState | null>(null);
   const [events, setEvents] = useState<ObservatoryEvent[]>([]);
-  const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(true);
+  const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [runningFlow, setRunningFlow] = useState<string | null>(null);
   const [trace, setTrace] = useState<SandboxResponse | null>(null);
@@ -168,7 +168,7 @@ export default function ObservatoryDashboard() {
             style={{ background: "rgba(251, 45, 84, 0.08)", color: "#a8180a" }}
           >
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
+            <span role="alert">{errorMsg}</span>
           </div>
         )}
 
@@ -258,7 +258,7 @@ export default function ObservatoryDashboard() {
               <Clock className="h-4 w-4 text-cobalt" />
             </div>
             <div className="mt-6">
-              {session?.frozen ? (
+              {!session ? <span className="pill bg-linen text-ink/70" role="status">{loading ? "Loading session…" : "Session unavailable"}</span> : ttlRemainingMs === 0 ? <span className="pill bg-linen text-ink">Expired</span> : session.frozen ? (
                 <span className="pill bg-[rgba(251,45,84,0.1)] text-coral">
                   <Lock className="h-3.5 w-3.5" /> Frozen
                 </span>
@@ -360,6 +360,13 @@ export default function ObservatoryDashboard() {
           </div>
 
           {/* Live trace */}
+          <div role="status" aria-live="polite">
+            {runningFlow && !trace && <p className="tx-state"><RefreshCw size={18} className="animate-spin" />Processing testnet request…</p>}
+            {trace && <p className="tx-state" data-state={!trace.ok ? "error" : trace.settlement?.outcome === "BLOCKED" ? "blocked" : "confirmed"}>
+              {!trace.ok ? <AlertTriangle size={18}/> : trace.settlement?.outcome === "BLOCKED" ? <ShieldAlert size={18}/> : <CheckCircle2 size={18}/>}
+              {!trace.ok ? "Request failed" : trace.settlement?.outcome === "BLOCKED" ? "Payment blocked by policy" : "Transaction confirmed"}
+            </p>}
+          </div>
           {trace && (
             <div className="mt-6 rounded-2xl bg-linen p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">

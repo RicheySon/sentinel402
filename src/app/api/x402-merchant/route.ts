@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     merchant,
     amountStroops,
     resource: "/api/x402-merchant?mode=" + mode,
-    description: "Sentinel402 demo merchant — " + amountXlm + " XLM requested",
+    description: "Geton demo merchant — " + amountXlm + " XLM requested",
   });
   return NextResponse.json(
     {

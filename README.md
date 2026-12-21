@@ -1,4 +1,4 @@
-# Sentinel402
+# Geton
 
 On-chain spending policy vault for AI agents that pay HTTP 402 (x402) APIs on Stellar.
 

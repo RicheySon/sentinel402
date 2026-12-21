@@ -334,3 +334,21 @@ button {
     opacity: 0.7;
   }
 }
+
+.geton-wash { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 82% 44%,#f4c8ae 0,transparent 55%),linear-gradient(120deg,#fffaf6,#f8f5ef); }
+.vault-art { position:relative; overflow:hidden; isolation:isolate; border-radius:32px; background:#ead7c4; box-shadow:0 16px 48px -32px #653b29; }
+.vault-art img { display:block;width:100%;height:auto; }
+.policy-glass { padding:1.15rem 1.4rem;display:grid;gap:.3rem;background:linear-gradient(120deg,#ffffffc9,#fff4eaaa); backdrop-filter:blur(18px);border:1px solid #fffc;border-radius:18px;margin:-1.2rem .8rem .8rem;position:relative;color:#360802;font-size:.82rem; }
+.policy-glass strong {font-size:clamp(1.35rem,2vw,1.8rem);letter-spacing:-.045em;font-weight:500}
+.nav-shell {background:#fffaf4da;backdrop-filter:blur(18px) saturate(1.2)}
+.tx-state {display:flex;align-items:center;gap:.7rem;padding:1rem 1.2rem;margin-top:1rem;border-radius:1rem;background:#eef1f8}
+.tx-state[data-state=confirmed]{background:#e2f5e8;color:#115c32}
+.tx-state[data-state=blocked]{background:#fff0d8;color:#764400}
+.tx-state[data-state=error]{background:#fde5df;color:#942f20}
+:focus-visible {outline:3px solid #ac3926;outline-offset:4px}
+@media (prefers-reduced-motion:no-preference) {
+ .tx-state {animation:rise .3s ease-out both}
+ .vault-art::after {content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fff5 50%,transparent 65%);transform:translateX(-110%);transition:transform .9s ease}
+ .vault-art:hover::after {transform:translateX(110%)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

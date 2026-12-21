@@ -5,8 +5,8 @@ import SiteFooter from "@/components/SiteFooter";
 import { SENTINEL_CONFIG, shortAddr } from "@/lib/config";
 
 export const metadata = {
-  title: "Docs — Sentinel402",
-  description: "Quickstart, architecture, policy reason codes and honest scope for Sentinel402.",
+  title: "Docs — Geton",
+  description: "Quickstart, architecture, policy reason codes and honest scope for Geton.",
 };
 
 const commands = [
@@ -84,7 +84,7 @@ export default function DocsPage() {
             Everything, <span className="text-signal">on the record.</span>
           </h1>
           <p className="subheading mt-8 max-w-[620px] text-ink/70">
-            Sentinel402 is a Soroban policy vault for agents that pay HTTP 402 APIs on Stellar
+            Geton is a Soroban policy vault for agents that pay HTTP 402 APIs on Stellar
             Testnet. Here is how to run it, how it authorizes, and where the edges are.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-4">

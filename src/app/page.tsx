@@ -1,3 +1,5 @@
+import VaultBackdrop from "@/components/VaultBackdrop";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -6,7 +8,7 @@ import {
   Gauge,
   ListChecks,
   Power,
-  Receipt,
+
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -155,14 +157,7 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute -right-40 -top-24 h-[520px] w-[520px] rounded-full"
-          style={{ background: "rgba(253, 237, 234, 0.9)" }}
-        />
-        <div
-          className="pointer-events-none absolute right-[28%] top-[52%] h-[260px] w-[260px] rounded-full"
-          style={{ background: "rgba(245, 255, 187, 0.55)" }}
-        />
+        <VaultBackdrop />
         <div className="container-x relative pb-16 pt-16 md:pb-24 md:pt-24">
           <div className="grid items-center gap-14 lg:grid-cols-[1.25fr_0.9fr]">
             <div className="animate-rise">
@@ -180,7 +175,7 @@ export default function HomePage() {
               </h1>
 
               <p className="subheading mt-8 max-w-[540px] text-ink/75">
-                Sentinel402 is a Soroban vault that limits what an AI agent can spend on HTTP 402
+                Geton is a Soroban vault that limits what an AI agent can spend on HTTP 402
                 payments. Caps, allowlists and a kill-switch, checked before a single stroop moves.
               </p>
 
@@ -200,71 +195,14 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Policy preview card stack */}
-            <div className="relative mx-auto w-full max-w-[440px] animate-rise [animation-delay:120ms]">
-              <div
-                className="absolute -left-6 -top-8 h-24 w-24 rounded-full"
-                style={{ background: "rgba(188, 255, 187, 0.75)" }}
-              />
-              <div
-                className="absolute -bottom-10 -right-4 h-32 w-32 rounded-full"
-                style={{ background: "rgba(247, 59, 32, 0.08)" }}
-              />
-
-              <div className="card-lift relative p-6 pb-36">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="eyebrow text-ink/45">Agent session</p>
-                    <p className="heading-sm mt-2 text-ink">x402bot</p>
-                  </div>
-                  <span className="pill bg-[rgba(52,199,113,0.14)] text-[#157a41]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald" />
-                    Active
-                  </span>
-                </div>
-
-                <div className="mt-7 grid grid-cols-2 gap-3">
-                  <div className="field-tint p-4">
-                    <p className="caption text-ink/50">Per-tx cap</p>
-                    <p className="heading-sm numeral mt-2 text-ink">10 <span className="caption text-ink/50">XLM</span></p>
-                  </div>
-                  <div className="field-tint p-4">
-                    <p className="caption text-ink/50">24h budget</p>
-                    <p className="heading-sm numeral mt-2 text-ink">100 <span className="caption text-ink/50">XLM</span></p>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-2xl bg-linen p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="caption text-ink/60">Today&apos;s spend</p>
-                    <p className="caption numeral text-ink">0.5 / 100 XLM</p>
-                  </div>
-                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white">
-                    <div className="h-full w-[4%] rounded-full bg-signal" />
-                  </div>
-                  <p className="caption mt-3 text-ink/50">Allowlist · 1 merchant · expires in 23h</p>
-                </div>
-
-                <div className="mt-5 flex items-center gap-2">
-                  <Receipt className="h-4 w-4 text-signal" />
-                  <p className="small-copy text-ink/65">Every attempt emits a signed event.</p>
-                </div>
-              </div>
-
-              <div
-                className="card-lift absolute -bottom-12 -left-4 w-[240px] p-4 md:-left-10"
-                style={{ animation: "drift 9s ease-in-out infinite" }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="pill bg-[rgba(251,45,84,0.1)] text-coral">Blocked</span>
-                  <span className="caption mono text-ink/45">Code 9</span>
-                </div>
-                <p className="small-copy mt-3 text-ink">
-                  Unlisted merchant
-                </p>
-                <p className="heading-sm numeral mt-1 text-ink">0 <span className="caption text-ink/50">XLM moved</span></p>
-              </div>
-            </div>
+            <figure className="vault-art">
+              <Image src="/geton-vault.webp" width={1000} height={1000} priority sizes="(min-width: 1024px) 42vw, 94vw" alt="Geton's glass vault mark with a polished metal core and vermilion crossbar" />
+              <figcaption className="policy-glass">
+                <span className="eyebrow">Example spending policy</span>
+                <strong>10 XLM per payment</strong>
+                <span>100 XLM daily budget · 1 approved merchant</span>
+              </figcaption>
+            </figure>
           </div>
 
           {/* Stats strip */}

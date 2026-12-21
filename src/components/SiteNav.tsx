@@ -10,20 +10,10 @@ const links = [
 
 export function BrandMark({ size = 36 }: { size?: number }) {
   return (
-    <span
-      className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-signal"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <span
-        className="rounded-full bg-white"
-        style={{ width: size * 0.36, height: size * 0.36 }}
-      />
-      <span
-        className="absolute rounded-full border-2 border-white/70"
-        style={{ width: size * 0.62, height: size * 0.62 }}
-      />
-    </span>
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" fill="#f73b20"/>
+      <path d="M35 17a14 14 0 1 0 1 13v-5H24" stroke="white" strokeWidth="5.5" strokeLinejoin="round"/>
+    </svg>
   );
 }
 
@@ -31,9 +21,9 @@ export default function SiteNav() {
   return (
     <header className="nav-shell">
       <div className="container-x flex h-[72px] items-center justify-between gap-6">
-        <Link href="/" className="flex items-center gap-3" aria-label="Sentinel402 home">
+        <Link href="/" className="flex items-center gap-3" aria-label="Geton home">
           <BrandMark />
-          <span className="text-[17px] font-medium tracking-[0.01em] text-ink">Sentinel402</span>
+          <span className="text-[17px] font-medium tracking-[0.01em] text-ink">Geton</span>
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex" aria-label="Primary">

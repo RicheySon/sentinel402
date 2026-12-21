@@ -1,7 +1,7 @@
 import ObservatoryDashboard from "@/components/ObservatoryDashboard";
 
 export const metadata = {
-  title: "Observatory — Sentinel402",
+  title: "Observatory — Geton",
   description: "Live vault state, policy and on-chain sandbox flows on Stellar Testnet.",
 };
 

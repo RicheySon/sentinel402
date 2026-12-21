@@ -33,7 +33,7 @@ export default function SiteFooter() {
             <div>
               <div className="flex items-center gap-3">
                 <BrandMark size={32} />
-                <span className="text-[17px] font-medium tracking-[0.01em] text-ink">Sentinel402</span>
+                <span className="text-[17px] font-medium tracking-[0.01em] text-ink">Geton</span>
               </div>
               <p className="body-copy mt-5 max-w-[320px] text-ink/70">
                 A spending firewall for autonomous agents. Limits live on-chain, so a bad prompt

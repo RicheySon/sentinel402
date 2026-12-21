@@ -2,17 +2,23 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sentinel402 — On-Chain Spend Firewall for x402 AI Agents on Stellar",
+  title: "Geton — A spending firewall for agent payments",
   description:
-    "Soroban policy vault that limits what an AI agent key can spend on HTTP 402 payments: per-transaction and daily caps, merchant allowlist, session expiry, owner kill-switch, and a getEvents dashboard. Stellar Testnet.",
+    "Geton is an on-chain spending policy vault for AI agents that pay HTTP 402 APIs on Stellar. Per-transaction caps, a rolling 24h budget, merchant allowlists, session expiry and an owner kill-switch — enforced by a Soroban contract before a single stroop moves.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#07090f] text-slate-100 antialiased selection:bg-emerald-500/30">
-        {children}
-      </body>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen bg-paper text-ink antialiased">{children}</body>
     </html>
   );
 }

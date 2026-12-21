@@ -1,8 +1,8 @@
 {
-  "name": "sentinel402",
+  "name": "geton",
   "version": "1.0.0",
   "private": true,
-  "description": "Sentinel402: on-chain spending policy vault for AI agents paying HTTP 402 (x402) APIs on Stellar",
+  "description": "Geton: on-chain spending policy vault for AI agents paying HTTP 402 (x402) APIs on Stellar",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,6 +13,7 @@
     "build:contracts": "cd contracts && stellar contract build"
   },
   "dependencies": {
+    "@paper-design/shaders-react": "^0.0.84",
     "@stellar/stellar-sdk": "17.4.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",

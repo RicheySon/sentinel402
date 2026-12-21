@@ -45,7 +45,7 @@ export default function SiteNav() {
           </span>
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-[84px] border border-ink/15 px-5 py-2.5 text-[13px] font-medium tracking-[0.03em] text-ink transition-colors hover:border-signal hover:text-signal"
+            className="btn-outline"
           >
             Open dashboard
             <ArrowUpRight className="h-3.5 w-3.5" />

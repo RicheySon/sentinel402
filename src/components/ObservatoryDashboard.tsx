@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -101,7 +101,14 @@ export default function ObservatoryDashboard() {
   const [nowMs, setNowMs] = useState<number>(Date.now());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const confirmDialog = useRef<HTMLDialogElement>(null);
+  const [requestedAction, setRequestedAction] = useState<"freeze" | "unfreeze">("freeze");
+  const reading = useRef(false);
+
   const loadData = useCallback(async () => {
+    if (reading.current) return;
+    reading.current = true;
+    setLoading(true);
     try {
       setErrorMsg(null);
       const res = await fetch("/api/observatory", { cache: "no-store" });
@@ -113,6 +120,7 @@ export default function ObservatoryDashboard() {
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Soroban RPC did not answer");
     } finally {
+      reading.current = false;
       setLoading(false);
     }
   }, []);
@@ -205,10 +213,12 @@ export default function ObservatoryDashboard() {
             )}
             <button
               onClick={loadData}
-              className="inline-flex items-center gap-2 rounded-[84px] border border-ink/15 px-4 py-2.5 text-[12px] font-medium tracking-[0.03em] text-ink transition-colors hover:border-signal hover:text-signal"
+              disabled={loading}
+              aria-busy={loading}
+              className="btn-outline"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              {loading ? "Refreshing…" : "Refresh"}
             </button>
           </div>
         </section>
@@ -285,7 +295,7 @@ export default function ObservatoryDashboard() {
                 verifiable event. No wallet needed.
               </p>
             </div>
-            {!sandboxEnabled && (
+            {!sandboxEnabled && !loading && !errorMsg && (
               <span className="pill self-start border border-sand text-ink/60 md:self-auto">
                 Read-only — add Testnet signer keys to run writes
               </span>
@@ -296,9 +306,10 @@ export default function ObservatoryDashboard() {
             {flows.map((flow) => (
               <button
                 key={flow.key}
+                aria-busy={runningFlow === flow.key}
                 disabled={disabled}
                 onClick={() => runSandboxFlow(flow.key)}
-                className="group flex flex-col justify-between rounded-2xl p-6 text-left transition-transform duration-300 hover:-translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                className="action-tile group flex flex-col justify-between rounded-2xl p-6 text-left transition-transform duration-300 hover:-translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                 style={{ background: flow.tint }}
               >
                 <div>
@@ -323,9 +334,13 @@ export default function ObservatoryDashboard() {
             ))}
 
             <button
-              disabled={disabled}
-              onClick={() => runSandboxFlow(session?.frozen ? "unfreeze" : "freeze")}
-              className="group flex flex-col justify-between rounded-2xl bg-[rgba(71,126,233,0.08)] p-6 text-left transition-transform duration-300 hover:-translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+              disabled={disabled || !session}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setRequestedAction(session?.frozen ? "unfreeze" : "freeze");
+                confirmDialog.current?.showModal();
+              }}
+              className="action-tile group flex flex-col justify-between rounded-2xl bg-[rgba(71,126,233,0.08)] p-6 text-left transition-transform duration-300 hover:-translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -359,6 +374,20 @@ export default function ObservatoryDashboard() {
             </button>
           </div>
 
+          <dialog ref={confirmDialog} className="vault-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+            <span className="dialog-symbol"><Lock size={22} aria-hidden="true" /></span>
+            <h3 id="confirm-title" className="heading-sm mt-5">{requestedAction === "freeze" ? "Freeze agent spending?" : "Restore agent spending?"}</h3>
+            <p id="confirm-detail" className="body-copy mt-3">{requestedAction === "freeze"
+              ? "Once confirmed on Stellar Testnet, the vault will block this agent’s payments until spending is restored."
+              : "The agent will be able to make Testnet payments within its existing policy limits."}</p>
+            <div className="mt-7 flex flex-wrap justify-end gap-2">
+              <button type="button" autoFocus className="btn-outline" onClick={() => confirmDialog.current?.close()}>Cancel</button>
+              <button type="button" className="btn-primary" disabled={disabled || !session || session.frozen !== (requestedAction === "unfreeze")} onClick={() => {
+                confirmDialog.current?.close();
+                void runSandboxFlow(requestedAction);
+              }}>{requestedAction === "freeze" ? "Freeze spending" : "Restore spending"}</button>
+            </div>
+          </dialog>
           {/* Live trace */}
           <div role="status" aria-live="polite">
             {runningFlow && !trace && <p className="tx-state"><RefreshCw size={18} className="animate-spin" />Processing testnet request…</p>}
@@ -513,7 +542,8 @@ export default function ObservatoryDashboard() {
                     <tr>
                       <td colSpan={5} className="small-copy py-12 text-center text-ink/40">
                         {loading
-                          ? "Reading Stellar Testnet RPC…"
+                          ? <span role="status" className="ledger-loading">Reading Stellar Testnet…</span>
+                          : errorMsg ? "Event history unavailable. Refresh to try again."
                           : "No contract events in the recent ledger window."}
                       </td>
                     </tr>
